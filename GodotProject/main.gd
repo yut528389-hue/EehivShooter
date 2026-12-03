@@ -499,7 +499,16 @@ func _make_car(car_name: String, paint_color: Color, at: Vector3, parent: Node3D
         _box("TailLight", Vector3(side * 0.68, 0.83, 2.1), Vector3(0.43, 0.18, 0.08), _emissive(Color(1.0, 0.025, 0.012)), car)
     _box("FrontBumper", Vector3(0, 0.48, -2.16), Vector3(1.96, 0.28, 0.2), metal, car)
     _box("RearBumper", Vector3(0, 0.48, 2.16), Vector3(1.96, 0.28, 0.2), metal, car)
+    _box("FrontGrille", Vector3(0, 0.68, -2.19), Vector3(0.82, 0.2, 0.075), rubber, car)
+    _box("FrontSplitter", Vector3(0, 0.32, -2.22), Vector3(1.82, 0.09, 0.22), dark, car)
+    _box("RearDiffuser", Vector3(0, 0.31, 2.18), Vector3(1.55, 0.12, 0.2), dark, car)
+    _box("HoodVentLeft", Vector3(-0.48, 1.085, -1.2), Vector3(0.34, 0.035, 0.42), dark, car)
+    _box("HoodVentRight", Vector3(0.48, 1.085, -1.2), Vector3(0.34, 0.035, 0.42), dark, car)
     _box("Spoiler", Vector3(0, 1.47, 1.82), Vector3(2.05, 0.1, 0.32), dark, car)
+    for side in [-1.0, 1.0]:
+        _box("DoorHandle", Vector3(side * 0.985, 1.08, 0.18), Vector3(0.035, 0.07, 0.28), metal, car)
+        _box("SideVent", Vector3(side * 0.985, 0.78, -0.55), Vector3(0.035, 0.18, 0.5), dark, car)
+        _cylinder("ExhaustTip", Vector3(side * 0.52, 0.43, 2.22), 0.09, 0.22, metal.albedo_color, car)
 
     for wheel_x in [-1.0, 1.0]:
         for wheel_z in [-1.36, 1.36]:
