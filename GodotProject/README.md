@@ -1,19 +1,23 @@
-# SHACAL: Street Racing — Godot 4
+# SHACAL: Open City
 
-This is the new Godot 4 mobile prototype. The original Android/Java project remains in `app/` and its build workflow remains available.
+A landscape Android 3D free-roam driving game prototype made with Godot 4.4.1.
 
-## Build on GitHub
+## Current gameplay
+- Free driving through a connected city grid with intersections and wide roads.
+- Procedurally generated buildings, shopfronts, parks, trees and street lights.
+- Moving city traffic.
+- Four selectable sports-car paint styles.
+- Acceleration, braking, steering and speedometer touch controls.
+- Third-person chase camera and first-person camera.
+- Landscape mobile orientation.
 
-Pushes that change `GodotProject/` trigger **Build Godot 4 Android APK**. The workflow downloads Godot 4.4.1, Android SDK packages and official Android export templates, then exports a debug APK.
+## Android build
+The GitHub Actions workflow `.github/workflows/godot-android.yml` exports a debug APK when changes are pushed to `GodotProject/**`.
 
-Download the `SHACAL-Godot-APK` artifact from the successful workflow run.
+Open the workflow in the repository's Actions tab, select the latest successful run, and download the `SHACAL-Godot-APK` artifact.
 
-## Current prototype
+## Music
+Place the supplied MP3 at `GodotProject/audio/menu_theme.mp3`. The game loops this file continuously when it is present. The MP3 is not stored in this repository yet.
 
-- Landscape mobile project using Godot 4 and GL Compatibility renderer.
-- Main menu with three selectable environments.
-- Procedural 3D road, city blocks, barriers, player car and three rival cars.
-- Touch controls for steering, accelerator and brake.
-- Third-person camera with camera toggle.
-
-This is the first migration build, not a finished high-detail racing game. Imported vehicle models, textures, sound, improved physics and more complete mobile controls are planned next.
+## Project notes
+The city is generated from primitive 3D meshes at runtime. The current build is a playable foundation, not a finished 500 MB asset-heavy release. Higher-detail external vehicle models, road textures, collision/traffic AI, missions, garages and optimized world streaming are planned follow-up work.
