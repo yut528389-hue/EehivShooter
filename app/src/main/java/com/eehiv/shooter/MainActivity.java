@@ -1,6 +1,7 @@
 package com.eehiv.shooter;
 
 import android.app.Activity;
+import android.content.Context;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.graphics.Canvas;
@@ -36,7 +37,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
-        audio=new RaceAudio(); audio.init();
+        audio=new RaceAudio(); RaceAudio.context=this; audio.init();
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("ru"));tts.setPitch(.72f);tts.setSpeechRate(1.12f);}});
         FrameLayout root=new FrameLayout(this);
         GLSurfaceView surface=new GLSurfaceView(this);
@@ -58,6 +59,7 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();
             if(renderer==null)return;
+            if(!renderer.menu&&!renderer.finished&&tts!=null&&SystemClock.uptimeMillis()>nextVocal){String[] lines={\"Еехив, еехив, еехив!\",\"Шакал, шакал, шакал!\",\"Еехив! Шакал!\"};tts.speak(lines[(int)(Math.random()*lines.length)],TextToSpeech.QUEUE_FLUSH,null,\"race-vocal\");nextVocal=SystemClock.uptimeMillis()+9000+(long)(Math.random()*7000);}
             if(renderer.menu){
                 p.setShader(null);c.drawColor(0xff080d16);
                 p.setColor(0xff121e30);c.drawRect(0,h*.50f,w,h,p);
@@ -132,12 +134,13 @@ public class MainActivity extends Activity {
     }
 
     static class RaceAudio {
+        static Context context;
         SoundPool pool;int musicId,ready;File musicFile;
         void init(){
             try{
                 AudioAttributes at=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
                 pool=new SoundPool.Builder().setMaxStreams(2).setAudioAttributes(at).build();
-                musicFile=new FileHolder().write(makePhonk());
+                musicFile=new FileHolder().write(MainActivityHolder.context,makePhonk());
                 musicId=pool.load(musicFile.getAbsolutePath(),1);
                 pool.setOnLoadCompleteListener((sp,id,status)->{if(status==0)sp.play(id,.55f,.55f,1,-1,1f);});
             }catch(Exception ignored){}
@@ -213,7 +216,7 @@ public class MainActivity extends Activity {
         void box(float x,float y,float z,float sx,float sy,float sz,int rgb){
             Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);Matrix.multiplyMM(mvp,0,vp,0,model,0);
             GLES20.glUniformMatrix4fv(mvpLoc,1,false,mvp,0);GLES20.glUniform4f(tint,((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,1);
-            cube.position(0);GLES20.glEnableVertexAttribArray(pos);GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,12,cube);GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN,0,24);
+            cube.position(0);GLES20.glEnableVertexAttribArray(pos);GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,12,cube);for(int face=0;face<6;face++)GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN,face*4,4);
         }
         float curve(float z){if(track==0)return (float)Math.sin(z*.010f)*10+(float)Math.sin(z*.025f)*2.5f;if(track==1)return (float)Math.sin(z*.006f)*16+(float)Math.sin(z*.018f)*4;return (float)Math.sin(z*.008f)*12+(float)Math.sin(z*.031f)*2;}
         int asphalt(){return track==0?0xff252a35:(track==1?0xff343b40:0xff494039);}
