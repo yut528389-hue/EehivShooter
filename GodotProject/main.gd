@@ -192,7 +192,6 @@ func _build_environment() -> void:
     _box("CityGround", Vector3(0, -0.55, 0), Vector3(390, 0.7, 390), Color(0.12, 0.22, 0.15), world_root)
 
 func _build_city() -> void:
-    # A connected grid of wide streets makes the whole district explorable.
     for road_x in ROAD_COORDS:
         _box("NorthSouthRoad", Vector3(road_x, -0.12, 0), Vector3(ROAD_WIDTH, 0.28, 370), Color(0.055, 0.063, 0.073), world_root)
         _box("WestSidewalk", Vector3(road_x - 10.1, -0.02, 0), Vector3(2.2, 0.35, 370), Color(0.34, 0.36, 0.36), world_root)
@@ -412,8 +411,6 @@ func _update_car(delta: float) -> void:
         speed = move_toward(speed, 0.0, 30.0 * delta)
         player.position.x = clampf(player.position.x, -CITY_LIMIT, CITY_LIMIT)
         player.position.z = clampf(player.position.z, -CITY_LIMIT, CITY_LIMIT)
-
-    # Gentle rolling body lean makes steering feel less arcade-like.
     player.rotation.z = lerpf(player.rotation.z, -steering * speed_factor * 0.055, delta * 4.0)
 
 func _update_camera(delta: float) -> void:
@@ -488,6 +485,7 @@ func _make_button(caption: String, width: int, height: int) -> Button:
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(width, height)
+    button.size = Vector2(width, height)
     button.add_theme_font_size_override("font_size", 18)
     button.add_theme_color_override("font_color", Color(0.93, 0.97, 1.0))
     button.add_theme_stylebox_override("normal", _button_style(Color(0.055, 0.12, 0.18, 0.94)))
