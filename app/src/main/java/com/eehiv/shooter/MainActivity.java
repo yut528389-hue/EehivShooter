@@ -2,6 +2,7 @@ package com.eehiv.shooter;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Color;
