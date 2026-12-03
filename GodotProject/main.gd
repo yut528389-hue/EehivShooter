@@ -508,7 +508,7 @@ func _make_car(car_name: String, paint_color: Color, at: Vector3, parent: Node3D
     for side in [-1.0, 1.0]:
         _box("DoorHandle", Vector3(side * 0.985, 1.08, 0.18), Vector3(0.035, 0.07, 0.28), metal, car)
         _box("SideVent", Vector3(side * 0.985, 0.78, -0.55), Vector3(0.035, 0.18, 0.5), dark, car)
-        _cylinder("ExhaustTip", Vector3(side * 0.52, 0.43, 2.22), 0.09, 0.22, metal.albedo_color, car)
+        _box("ExhaustTip", Vector3(side * 0.52, 0.43, 2.22), Vector3(0.18, 0.12, 0.28), metal, car)
 
     for wheel_x in [-1.0, 1.0]:
         for wheel_z in [-1.36, 1.36]:
