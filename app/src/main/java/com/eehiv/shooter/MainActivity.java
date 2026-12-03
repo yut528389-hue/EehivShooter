@@ -114,7 +114,7 @@ public class MainActivity extends Activity {
         void sync(){renderer.moveX=joyX;renderer.moveZ=joyY;renderer.shooting=shooting;renderer.jumping=jumping;renderer.crouching=crouching;}
     }
 
-    static class SoundEngine {
+    class SoundEngine {
         SoundPool pool;
         int shotId, hitId, jumpId, musicId;
         boolean ready;
@@ -122,11 +122,11 @@ public class MainActivity extends Activity {
             AudioAttributes a=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
             pool=new SoundPool.Builder().setMaxStreams(6).setAudioAttributes(a).build();
             try {
-                shotId=pool.load(writeWav("shot.wav",makeShot()),1);
-                hitId=pool.load(writeWav("hit.wav",makeTone(620,.12f)),1);
-                jumpId=pool.load(writeWav("jump.wav",makeTone(360,.18f)),1);
+                shotId=pool.load(writeWav("shot.wav",makeShot()).getAbsolutePath(),1);
+                hitId=pool.load(writeWav("hit.wav",makeTone(620,.12f)).getAbsolutePath(),1);
+                jumpId=pool.load(writeWav("jump.wav",makeTone(360,.18f)).getAbsolutePath(),1);
                 Random r=new Random();
-                musicId=pool.load(writeWav("music.wav",makeMusic(r.nextInt(3))),1);
+                musicId=pool.load(writeWav("music.wav",makeMusic(r.nextInt(3))).getAbsolutePath(),1);
                 pool.setOnLoadCompleteListener((sp,id,status)->{if(id==musicId&&status==0){ready=true;sp.play(musicId,.18f,.18f,1,-1,1f);}});
             } catch(Exception ignored) {}
         }
