@@ -528,8 +528,16 @@ func _material(color: Color, roughness: float = 0.55, metallic: float = 0.0) -> 
     material_cache[key] = mat
     return mat
 
-func _box(name: String, at: Vector3, dimensions: Vector3, color: Color, parent: Node3D) -> void:
-    _box_with_material(name, at, dimensions, _material(color), parent)
+func _box(name: String, at: Vector3, dimensions: Vector3, material_or_color: Variant, parent: Node3D) -> void:
+    var resolved_material: Material
+    if material_or_color is Color:
+        resolved_material = _material(material_or_color as Color)
+    elif material_or_color is Material:
+        resolved_material = material_or_color as Material
+    else:
+        push_error("Unsupported material value for mesh: " + name)
+        return
+    _box_with_material(name, at, dimensions, resolved_material, parent)
 
 func _box_with_material(name: String, at: Vector3, dimensions: Vector3, mat: Material, parent: Node3D) -> void:
     var mesh := MeshInstance3D.new()
