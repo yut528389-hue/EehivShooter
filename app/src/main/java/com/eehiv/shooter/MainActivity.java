@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
             try{
                 AudioAttributes at=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
                 pool=new SoundPool.Builder().setMaxStreams(2).setAudioAttributes(at).build();
-                musicFile=new FileHolder().write(MainActivityHolder.context,makePhonk());
+                musicFile=new FileHolder().write(context,makePhonk());
                 musicId=pool.load(musicFile.getAbsolutePath(),1);
                 pool.setOnLoadCompleteListener((sp,id,status)->{if(status==0)sp.play(id,.55f,.55f,1,-1,1f);});
             }catch(Exception ignored){}
@@ -164,10 +164,8 @@ public class MainActivity extends Activity {
         }
         void release(){if(pool!=null){pool.release();pool=null;}}
         static class FileHolder{
-            File write(short[] a)throws Exception{
-                File f=new File(android.os.Environment.getExternalStorageDirectory(),""); // replaced below
-                File cache=android.app.ActivityThread.currentApplication().getCacheDir();
-                f=new File(cache,"shacal_phonk.wav");java.io.FileOutputStream o=new java.io.FileOutputStream(f);
+            File write(Context context,short[] a)throws Exception{
+                File f=new File(context.getCacheDir(),"shacal_phonk.wav");java.io.FileOutputStream o=new java.io.FileOutputStream(f);
                 int bytes=a.length*2;o.write(new byte[]{'R','I','F','F'});wi(o,36+bytes);o.write(new byte[]{'W','A','V','E','f','m','t',' '});wi(o,16);ws(o,1);ws(o,1);wi(o,22050);wi(o,44100);ws(o,2);ws(o,16);o.write(new byte[]{'d','a','t','a'});wi(o,bytes);
                 for(short s:a){o.write(s&255);o.write((s>>8)&255);}o.close();return f;
             }
