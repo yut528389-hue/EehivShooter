@@ -1,13 +1,13 @@
 ; Engine configuration file.
-; SHACAL: Street Racing - Godot 4 starter project
+; SHACAL: Open City - free-roam mobile driving game
 
 config_version=5
 
 [application]
-config/name="SHACAL: Street Racing"
+config/name="SHACAL: Open City"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="Mobile 3D street racing prototype"
+config/description="Open-world 3D city driving, traffic and mobile controls"
 
 [display]
 window/size/viewport_width=1280
@@ -22,4 +22,4 @@ textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
-environment/defaults/default_clear_color=Color(0.035, 0.055, 0.085, 1)
+environment/defaults/default_clear_color=Color(0.43, 0.62, 0.78, 1)
