@@ -68,7 +68,7 @@ jobs:
       - name: Export Android APK
         run: |
           mkdir -p GodotProject/build
-          godot --headless --path GodotProject --export-debug "Android" GodotProject/build/SHACAL-Godot.apk
+          godot --headless --path GodotProject --export-debug "Android" "$GITHUB_WORKSPACE/GodotProject/build/SHACAL-Godot.apk"
 
       - name: Verify APK
         run: |
