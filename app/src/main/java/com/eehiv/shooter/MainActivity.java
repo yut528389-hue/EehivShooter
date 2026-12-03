@@ -71,18 +71,18 @@ public class MainActivity extends Activity {
             p.setColor(0x99000000);c.drawRoundRect(w*.06f,h*.105f,w*.94f,h*.135f,12,12,p);
             p.setColor(0xffef5555);c.drawRoundRect(w*.06f,h*.105f,w*(.06f+.88f*renderer.botHp/100f),h*.135f,12,12,p);
             label(c,"EEHIV  "+(int)renderer.botHp,w*.5f,h*.097f,w*.038f);
-            float jx=w*.19f,jy=h*.81f;
+            if(renderer.inMenu){\n                p.setColor(0xdd101827);c.drawRect(0,0,w,h,p);\n                label(c,"EEHIV SHOOTER",w/2,h*.22f,h*.10f);\n                label(c,"3D FIRST PERSON DUEL",w/2,h*.30f,h*.035f);\n                p.setColor(0xff263b55);c.drawRoundRect(w*.35f,h*.39f,w*.65f,h*.53f,18,18,p);label(c,"PLAY",w/2,h*.475f,h*.055f);\n                p.setColor(0xff354b65);c.drawRoundRect(w*.25f,h*.59f,w*.75f,h*.70f,16,16,p);label(c,"MAP: "+renderer.mapNames[renderer.mapIndex]+"  < >",w/2,h*.655f,h*.032f);\n                p.setColor(0xff354b65);c.drawRoundRect(w*.25f,h*.74f,w*.75f,h*.85f,16,16,p);label(c,"WEAPON: "+renderer.weaponNames[renderer.weaponIndex]+"  < >",w/2,h*.805f,h*.032f);\n                postInvalidateDelayed(80);return;\n            }\n            float jx=w*.19f,jy=h*.81f;
             circle(c,jx,jy,w*.105f,0x55222222);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0x99ffffff);c.drawCircle(jx,jy,w*.105f,p);p.setStyle(Paint.Style.FILL);
             circle(c,moving?jx+joyX*w*.065f:jx,moving?jy+joyY*h*.065f:jy,w*.045f,0x99dce8f5);
             float sx=w*.84f, sy=h*.80f;
             circle(c,sx,sy,w*.095f,shooting?0xccff684e:0x995b2630);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0xddffffff);c.drawCircle(sx,sy,w*.095f,p);p.setStyle(Paint.Style.FILL);
-            label(c,"FIRE",sx,sy+8,w*.035f);
-            circle(c,w*.83f,h*.60f,w*.065f,jumping?0xcc4c9fff:0x995b7695);
-            label(c,"JUMP",w*.83f,h*.605f,w*.027f);
-            circle(c,w*.66f,h*.68f,w*.06f,crouching?0xcc4c9fff:0x995b7695);
-            label(c,"CROUCH",w*.66f,h*.685f,w*.023f);
+            label(c,renderer.weaponNames[renderer.weaponIndex],sx,sy+8,w*.026f);
+            circle(c,w*.88f,h*.47f,w*.055f,jumping?0xcc4c9fff:0x995b7695);
+            label(c,"JUMP",w*.88f,h*.47f,w*.025f);
+            circle(c,w*.74f,h*.65f,w*.05f,crouching?0xcc4c9fff:0x995b7695);
+            label(c,"CROUCH",w*.74f,h*.655f,w*.020f);
             if(renderer.ended){
                 p.setColor(0xcc07101f);c.drawRoundRect(w*.08f,h*.38f,w*.92f,h*.60f,24,24,p);
                 label(c,renderer.won?"YOU WIN!":"YOU LOST",w/2,h*.47f,w*.075f);
@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
             float x=e.getX(),y=e.getY(),w=getWidth(),h=getHeight();
             int action=e.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN){
-                if(renderer.ended){ if(x>w*.08f&&x<w*.92f&&y>h*.35f&&y<h*.65f) renderer.reset(); invalidate(); return true; }
+                if(renderer.inMenu){if(y>h*.36f&&y<h*.55f){renderer.reset();}else if(y>h*.57f&&y<h*.72f){renderer.mapIndex=(renderer.mapIndex+1)%3;}else if(y>h*.73f&&y<h*.88f){renderer.weaponIndex=(renderer.weaponIndex+1)%3;}invalidate();return true;}\n                if(renderer.ended){ if(x>w*.08f&&x<w*.92f&&y>h*.35f&&y<h*.65f) renderer.inMenu=true; invalidate(); return true; }
                 if(x<w*.43f && y>h*.58f){moving=true;downX=x;downY=y;updateJoy(x,y);}
                 else if(x>w*.70f && y>h*.68f){shooting=true;}
                 else if(x>w*.72f && y>h*.51f){jumping=true;}
@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
                 sync();invalidate();return true;
             }
             if(action==MotionEvent.ACTION_MOVE){
-                if(moving){int idx=e.findPointerIndex(e.getPointerId(0));if(idx>=0)updateJoy(e.getX(idx),e.getY(idx));}
+                if(moving){int idx=e.findPointerIndex(e.getPointerId(0));if(idx>=0)updateJoy(e.getX(idx),e.getY(idx));}\n                int pidx=e.findPointerIndex(e.getPointerId(e.getPointerCount()-1));if(pidx>=0 && e.getX(pidx)>getWidth()*.38f && e.getY(pidx)<getHeight()*.92f){float dx=e.getX(pidx)-downX;renderer.yaw+=dx/getWidth()*2.2f;downX=e.getX(pidx);}
                 sync();invalidate();return true;
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL){
@@ -152,9 +152,9 @@ public class MainActivity extends Activity {
 
     static class ArenaRenderer implements GLSurfaceView.Renderer {
         volatile float playerHp=100,botHp=100,moveX=0,moveZ=0;
-        volatile boolean shooting=false,jumping=false,crouching=false,ended=false,won=false;
+        volatile boolean shooting=false,jumping=false,crouching=false,ended=false,won=false,inMenu=true;\n        volatile int mapIndex=0,weaponIndex=0;\n        volatile float yaw=0;
         float playerX=0,playerZ=3.0f,botX=0,botZ=-3.0f,jumpY=0,jumpV=0;
-        long last=0,lastShot=0,lastBotShot=0;
+        long last=0,lastShot=0,lastBotShot=0;\n        String[] mapNames={"TRAINING YARD","DESERT BASE","NIGHT CITY"};\n        String[] weaponNames={"PISTOL","RIFLE","SHOTGUN"};\n        float[] shotDelay={430,150,850}; float[] damage={18,8,42};
         Random random=new Random();
         SoundEngine sound;
         int program,posHandle,colorHandle,mvpHandle,tintHandle;
@@ -231,7 +231,7 @@ public class MainActivity extends Activity {
                 playerX+=moveX*dt*3.4f;playerZ+=moveZ*dt*2.7f;playerX=Math.max(-4,Math.min(4,playerX));playerZ=Math.max(.5f,Math.min(4.5f,playerZ));
                 if(jumping&&jumpY<=0){jumpV=5.0f;if(sound!=null)sound.jump();}
                 jumpY+=jumpV*dt;jumpV-=12*dt;if(jumpY<0){jumpY=0;jumpV=0;}
-                if(shooting&&now-lastShot>330){lastShot=now;if(sound!=null)sound.shot();if(Math.abs(playerX-botX)<1.45f && Math.abs(playerZ-botZ)<8){botHp=Math.max(0,botHp-9-random.nextInt(8));if(sound!=null)sound.hit();if(botHp<=0){ended=true;won=true;}}}
+                if(shooting&&now-lastShot>shotDelay[weaponIndex]){lastShot=now;if(sound!=null)sound.shot();float dx=botX-playerX,dz=botZ-playerZ;float dist=(float)Math.sqrt(dx*dx+dz*dz);float dot=(dx*(float)Math.sin(yaw)+dz*(-(float)Math.cos(yaw)))/Math.max(.01f,dist);if(dist<13 && dot>.90f && Math.abs(botX-playerX)<3.0f){botHp=Math.max(0,botHp-damage[weaponIndex]-random.nextInt(5));if(sound!=null)sound.hit();if(botHp<=0){ended=true;won=true;}}}
                 if(now-lastBotShot>1250){lastBotShot=now;playerHp=Math.max(0,playerHp-5-random.nextInt(8));botX+=(random.nextFloat()-.5f)*1.3f;botX=Math.max(-3.2f,Math.min(3.2f,botX));if(playerHp<=0){ended=true;won=false;}}
             }
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
@@ -249,6 +249,6 @@ public class MainActivity extends Activity {
             character(playerX,playerZ,.82f,.62f,.48f,crouching,false);
             if(shooting&&now-lastShot<100)ball(playerX+.7f,1.2f+jumpY,playerZ-.9f,.16f,.16f,.16f,1f,.78f,.2f);
         }
-        void reset(){playerHp=botHp=100;playerX=botX=0;playerZ=3;botZ=-3;jumpY=jumpV=0;ended=false;won=false;lastBotShot=SystemClock.uptimeMillis();}
+        void reset(){playerHp=botHp=100;playerX=botX=0;playerZ=3;botZ=-3;jumpY=jumpV=0;ended=false;won=false;inMenu=false;yaw=0;lastBotShot=SystemClock.uptimeMillis();}
     }
 }
