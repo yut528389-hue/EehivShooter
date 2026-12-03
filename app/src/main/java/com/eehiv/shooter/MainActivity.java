@@ -251,19 +251,63 @@ public class MainActivity extends Activity {
                 if(now-lastBotShot>1250){lastBotShot=now;playerHp=Math.max(0,playerHp-5-random.nextInt(8));botX+=(random.nextFloat()-.5f)*1.3f;botX=Math.max(-3.2f,Math.min(3.2f,botX));if(playerHp<=0){ended=true;won=false;}}
             }
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
-            Matrix.setLookAtM(view,0,playerX*.35f,4.7f,playerZ+8.5f,playerX*.2f,.55f,-2.0f,0,1,0);
+            float fx=(float)Math.sin(yaw), fz=-(float)Math.cos(yaw);
+            float eyeY=crouching?1.12f:1.58f;
+            Matrix.setLookAtM(view,0,playerX,eyeY+jumpY,playerZ,playerX+fx,eyeY+jumpY,playerZ+fz,0,1,0);
             Matrix.multiplyMM(vp,0,projection,0,view,0);GLES20.glUseProgram(program);
-            // Bright stylized arena: grass, sand lane and colored cover
-            for(int x=-5;x<=5;x++)for(int z=-7;z<=5;z++){
-                float shade=((x+z)&1)==0?1f:.94f;
-                box(x,-.62f,z,1,1,1,.28f*shade,.60f*shade,.25f*shade);
+            // Three original compact arenas with distinct palettes and cover layouts
+            float floorR=mapIndex==0?.22f:(mapIndex==1?.58f:.12f);
+            float floorG=mapIndex==0?.48f:(mapIndex==1?.43f:.17f);
+            float floorB=mapIndex==0?.23f:(mapIndex==1?.22f:.24f);
+            for(int x=-6;x<=6;x++)for(int z=-8;z<=6;z++){
+                float shade=((x+z)&1)==0?1f:.90f;
+                box(x,-.62f,z,1,1,1,floorR*shade,floorG*shade,floorB*shade);
             }
-            for(int i=-5;i<=5;i++){box(i,.05f,-7,1,1,1,.32f,.38f,.46f);box(i,.05f,5,1,1,1,.32f,.38f,.46f);}
-            for(int i=-3;i<=3;i+=2){box(-4,.0f,i,1,1,1,.86f,.55f,.20f);box(4,.0f,i,1,1,1,.86f,.55f,.20f);}
-            // Enemy: muscular rounded 3D character with Eehiv nameplate
+            float wallR=mapIndex==1?.68f:(mapIndex==2?.20f:.34f);
+            float wallG=mapIndex==1?.48f:(mapIndex==2?.24f:.40f);
+            float wallB=mapIndex==1?.25f:(mapIndex==2?.34f:.48f);
+            for(int i=-6;i<=6;i++){
+                box(i,.25f,-8,1,1,1,wallR,wallG,wallB);
+                box(i,.25f,6,1,1,1,wallR,wallG,wallB);
+            }
+            for(int i=-5;i<=5;i+=2){
+                box(-6,.25f,i,1,1,1,wallR*.82f,wallG*.82f,wallB*.82f);
+                box(6,.25f,i,1,1,1,wallR*.82f,wallG*.82f,wallB*.82f);
+            }
+            // Cover blocks and raised platforms vary by arena
+            if(mapIndex==0){
+                box(-2,.05f,-1,1.8f,1.1f,1.2f,.30f,.38f,.44f);
+                box(2,.05f,-4,1.5f,1.1f,1.2f,.34f,.43f,.50f);
+                box(0,.35f,-6,2.4f,.7f,.8f,.55f,.58f,.60f);
+            } else if(mapIndex==1){
+                box(-2,.05f,-2,2.0f,1.3f,1.4f,.72f,.48f,.22f);
+                box(2,.05f,-5,2.0f,1.3f,1.4f,.64f,.39f,.18f);
+                box(0,.05f,1,2.8f,.9f,1.0f,.78f,.57f,.30f);
+                box(-4,1.2f,-6,.4f,2.4f,.4f,.45f,.34f,.20f);
+            } else {
+                box(-2,.05f,-2,1.6f,1.8f,1.2f,.16f,.24f,.38f);
+                box(2,.05f,-5,1.6f,1.8f,1.2f,.20f,.30f,.46f);
+                box(0,.05f,1,2.6f,1.1f,1.0f,.13f,.20f,.34f);
+                box(-4,1.4f,-6,.3f,2.8f,.3f,.12f,.62f,.78f);
+                box(4,1.4f,-3,.3f,2.8f,.3f,.72f,.20f,.48f);
+            }
+            // Enemy character and overhead Eehiv marker
             character(botX,botZ,.83f,.65f,.50f,false,true);
-            character(playerX,playerZ,.82f,.62f,.48f,crouching,false);
-            if(shooting&&now-lastShot<100)ball(playerX+.7f,1.2f+jumpY,playerZ-.9f,.16f,.16f,.16f,1f,.78f,.2f);
+            // First-person forearms, gloves and weapon silhouette
+            float rx=(float)Math.cos(yaw), rz=(float)Math.sin(yaw);
+            float handX=playerX+fx*.72f+rx*.34f;
+            float handZ=playerZ+fz*.72f+rz*.34f;
+            ball(handX-.30f,eyeY-.42f+jumpY,handZ,.20f,.19f,.28f,.72f,.48f,.34f);
+            ball(handX+.02f,eyeY-.40f+jumpY,handZ-.02f,.18f,.18f,.25f,.76f,.52f,.37f);
+            float gunX=handX+.13f, gunZ=handZ-.16f;
+            float gunY=eyeY-.28f+jumpY;
+            box(gunX,gunY,gunZ,.22f,.20f,.62f,.16f,.18f,.22f);
+            box(gunX,gunY-.13f,gunZ+.10f,.16f,.28f,.20f,.10f,.12f,.15f);
+            box(gunX,gunY+.10f,gunZ-.18f,.13f,.10f,.28f,.30f,.33f,.36f);
+            box(gunX,gunY+.02f,gunZ-.39f,.08f,.08f,.18f,.08f,.09f,.10f);
+            if(weaponIndex==1)box(gunX,gunY+.13f,gunZ-.05f,.12f,.08f,.30f,.25f,.28f,.30f);
+            if(weaponIndex==2)box(gunX,gunY-.02f,gunZ-.42f,.17f,.17f,.22f,.28f,.30f,.32f);
+            if(shooting&&now-lastShot<100)ball(gunX,gunY,gunZ-.58f,.14f,.14f,.14f,1f,.72f,.18f);
         }
         void reset(){playerHp=botHp=100;playerX=botX=0;playerZ=3;botZ=-3;jumpY=jumpV=0;ended=false;won=false;inMenu=false;yaw=0;lastBotShot=SystemClock.uptimeMillis();}
     }
