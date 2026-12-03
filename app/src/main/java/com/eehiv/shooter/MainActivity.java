@@ -10,10 +10,15 @@ import android.graphics.Typeface;
 import android.opengl.GLSurfaceView;
 import android.opengl.GLES20;
 import android.opengl.Matrix;
+import android.media.SoundPool;
+import android.media.AudioAttributes;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
@@ -23,15 +28,18 @@ import javax.microedition.khronos.opengles.GL10;
 
 public class MainActivity extends Activity {
     private ArenaRenderer renderer;
+    private SoundEngine sound;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
+        sound = new SoundEngine();
+        sound.init();
         FrameLayout root = new FrameLayout(this);
         GLSurfaceView game = new GLSurfaceView(this);
         game.setEGLContextClientVersion(2);
-        renderer = new ArenaRenderer();
+        renderer = new ArenaRenderer(sound);
         game.setRenderer(renderer);
         game.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         root.addView(game, new FrameLayout.LayoutParams(-1, -1));
@@ -39,48 +47,48 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
+    @Override protected void onDestroy() {
+        if (sound != null) sound.release();
+        super.onDestroy();
+    }
+
     class Controls extends View {
         Paint p = new Paint(3);
-        float joyX, joyY;
+        float joyX, joyY, downX, downY;
         boolean moving, shooting, jumping, crouching;
-        float downX, downY;
         Controls() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
         void circle(Canvas c,float x,float y,float r,int color){p.setColor(color);c.drawCircle(x,y,r,p);}
-        void label(Canvas c,String s,float x,float y,float size){p.setColor(Color.WHITE);p.setTextSize(size);p.setTypeface(Typeface.create("sans-serif-bold",1));p.setTextAlign(Paint.Align.CENTER);c.drawText(s,x,y,p);}
+        void label(Canvas c,String s,float x,float y,float size){p.setColor(Color.WHITE);p.setTextSize(size);p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));p.setTextAlign(Paint.Align.CENTER);c.drawText(s,x,y,p);}
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
             float w=getWidth(),h=getHeight();
-            // Crosshair
-            p.setColor(Color.WHITE);p.setStrokeWidth(3);
+            p.setColor(0x99ffffff);p.setStrokeWidth(3);
             c.drawLine(w/2-13,h/2,w/2-4,h/2,p);c.drawLine(w/2+4,h/2,w/2+13,h/2,p);
             c.drawLine(w/2,h/2-13,w/2,h/2-4,p);c.drawLine(w/2,h/2+4,w/2,h/2+13,p);
-            // Health bars
             p.setColor(0x99000000);c.drawRoundRect(w*.06f,h*.055f,w*.94f,h*.085f,12,12,p);
             p.setColor(0xff35d07f);c.drawRoundRect(w*.06f,h*.055f,w*(.06f+.88f*renderer.playerHp/100f),h*.085f,12,12,p);
-            label(c,"ТЫ  "+(int)renderer.playerHp+" HP",w*.22f,h*.045f,w*.038f);
+            label(c,"PLAYER  "+(int)renderer.playerHp,w*.22f,h*.045f,w*.038f);
             p.setColor(0x99000000);c.drawRoundRect(w*.06f,h*.105f,w*.94f,h*.135f,12,12,p);
             p.setColor(0xffef5555);c.drawRoundRect(w*.06f,h*.105f,w*(.06f+.88f*renderer.botHp/100f),h*.135f,12,12,p);
-            label(c,"EEHIV  "+(int)renderer.botHp+" HP",w*.5f,h*.097f,w*.038f);\n            label(c,"Eehiv",w*.5f,h*.19f,w*.055f);
-            // Joystick
+            label(c,"EEHIV  "+(int)renderer.botHp,w*.5f,h*.097f,w*.038f);
             float jx=w*.19f,jy=h*.81f;
             circle(c,jx,jy,w*.105f,0x55222222);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0x99ffffff);c.drawCircle(jx,jy,w*.105f,p);p.setStyle(Paint.Style.FILL);
-            float kx=moving?jx+joyX*w*.065f:jx, ky=moving?jy+joyY*w*.065f:jy;
-            circle(c,kx,ky,w*.045f,0x99dce8f5);
-            // Action buttons
+            circle(c,moving?jx+joyX*w*.065f:jx,moving?jy+joyY*h*.065f:jy,w*.045f,0x99dce8f5);
             float sx=w*.84f, sy=h*.80f;
             circle(c,sx,sy,w*.095f,shooting?0xccff684e:0x995b2630);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0xddffffff);c.drawCircle(sx,sy,w*.095f,p);p.setStyle(Paint.Style.FILL);
-            label(c,"ОГОНЬ",sx,sy+8,w*.035f);
+            label(c,"FIRE",sx,sy+8,w*.035f);
             circle(c,w*.83f,h*.60f,w*.065f,jumping?0xcc4c9fff:0x995b7695);
-            label(c,"ПРЫЖОК",w*.83f,h*.605f,w*.027f);
+            label(c,"JUMP",w*.83f,h*.605f,w*.027f);
             circle(c,w*.66f,h*.68f,w*.06f,crouching?0xcc4c9fff:0x995b7695);
-            label(c,"ПРИСЕСТЬ",w*.66f,h*.685f,w*.023f);
+            label(c,"CROUCH",w*.66f,h*.685f,w*.023f);
             if(renderer.ended){
                 p.setColor(0xcc07101f);c.drawRoundRect(w*.08f,h*.38f,w*.92f,h*.60f,24,24,p);
-                label(c,renderer.won?"ПОБЕДА!":"ПОРАЖЕНИЕ",w/2,h*.47f,w*.075f);
-                label(c,"Нажми в центре, чтобы начать заново",w/2,h*.535f,w*.032f);
+                label(c,renderer.won?"YOU WIN!":"YOU LOST",w/2,h*.47f,w*.075f);
+                label(c,"Tap here to play again",w/2,h*.535f,w*.032f);
             }
+            postInvalidateDelayed(40);
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
             float x=e.getX(),y=e.getY(),w=getWidth(),h=getHeight();
@@ -94,7 +102,7 @@ public class MainActivity extends Activity {
                 sync();invalidate();return true;
             }
             if(action==MotionEvent.ACTION_MOVE){
-                if(moving){int idx=e.findPointerIndex(e.getPointerId(0));updateJoy(e.getX(idx),e.getY(idx));}
+                if(moving){int idx=e.findPointerIndex(e.getPointerId(0));if(idx>=0)updateJoy(e.getX(idx),e.getY(idx));}
                 sync();invalidate();return true;
             }
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL){
@@ -106,83 +114,140 @@ public class MainActivity extends Activity {
         void sync(){renderer.moveX=joyX;renderer.moveZ=joyY;renderer.shooting=shooting;renderer.jumping=jumping;renderer.crouching=crouching;}
     }
 
+    static class SoundEngine {
+        SoundPool pool;
+        int shotId, hitId, jumpId, musicId;
+        boolean ready;
+        void init() {
+            AudioAttributes a=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+            pool=new SoundPool.Builder().setMaxStreams(6).setAudioAttributes(a).build();
+            try {
+                shotId=pool.load(writeWav("shot.wav",makeShot()),1);
+                hitId=pool.load(writeWav("hit.wav",makeTone(620,.12f)),1);
+                jumpId=pool.load(writeWav("jump.wav",makeTone(360,.18f)),1);
+                Random r=new Random();
+                musicId=pool.load(writeWav("music.wav",makeMusic(r.nextInt(3))),1);
+                pool.setOnLoadCompleteListener((sp,id,status)->{if(id==musicId&&status==0){ready=true;sp.play(musicId,.18f,.18f,1,-1,1f);}});
+            } catch(Exception ignored) {}
+        }
+        File writeWav(String name,short[] samples)throws IOException{
+            File f=new File(MainActivity.this.getCacheDir(),name);FileOutputStream o=new FileOutputStream(f);
+            int bytes=samples.length*2;
+            o.write(new byte[]{'R','I','F','F'});writeInt(o,36+bytes);o.write(new byte[]{'W','A','V','E','f','m','t',' '});writeInt(o,16);writeShort(o,1);writeShort(o,1);writeInt(o,22050);writeInt(o,44100);writeShort(o,2);writeShort(o,16);o.write(new byte[]{'d','a','t','a'});writeInt(o,bytes);
+            for(short s:samples){o.write(s&255);o.write((s>>8)&255);}o.close();return f;
+        }
+        void writeInt(FileOutputStream o,int v)throws IOException{o.write(v&255);o.write((v>>8)&255);o.write((v>>16)&255);o.write((v>>24)&255);}
+        void writeShort(FileOutputStream o,int v)throws IOException{o.write(v&255);o.write((v>>8)&255);}
+        short[] makeShot(){int n=5000;short[] a=new short[n];Random r=new Random();for(int i=0;i<n;i++){float t=i/(float)n;float env=(1-t)*(1-t);float noise=(r.nextFloat()*2-1);float low=(float)Math.sin(i*.055);a[i]=(short)(Math.max(-1,Math.min(1,(noise*.72f+low*.28f)*env))*26000);}return a;}
+        short[] makeTone(int hz,float seconds){int n=(int)(22050*seconds);short[] a=new short[n];for(int i=0;i<n;i++){float t=i/22050f;float env=(1-i/(float)n);a[i]=(short)(Math.sin(2*Math.PI*hz*t)*env*12000);}return a;}
+        short[] makeMusic(int variant){
+            int n=22050*10;short[] a=new short[n];int[][] notes={{262,330,392,330,294,349,440,349},{220,277,330,277,247,294,370,294},{196,247,294,247,220,262,330,262}};int[] seq=notes[variant];
+            for(int i=0;i<n;i++){float t=i/22050f;int beat=(int)(t*2)%seq.length;float phase=(float)(2*Math.PI*seq[beat]*t);float wave=(float)(Math.sin(phase)*.65+Math.sin(phase*.5)*.2+Math.sin(phase*2)*.15);float fade=Math.min(1,Math.min(t*4,(10-t)*2));a[i]=(short)(wave*fade*4200);}return a;
+        }
+        void shot(){if(pool!=null&&shotId!=0)pool.play(shotId,.8f,.8f,2,0,1f);}
+        void hit(){if(pool!=null&&hitId!=0)pool.play(hitId,.7f,.7f,2,0,1f);}
+        void jump(){if(pool!=null&&jumpId!=0)pool.play(jumpId,.6f,.6f,2,0,1f);}
+        void release(){if(pool!=null){pool.release();pool=null;}}
+    }
+
     static class ArenaRenderer implements GLSurfaceView.Renderer {
         volatile float playerHp=100,botHp=100,moveX=0,moveZ=0;
         volatile boolean shooting=false,jumping=false,crouching=false,ended=false,won=false;
         float playerX=0,playerZ=3.0f,botX=0,botZ=-3.0f,jumpY=0,jumpV=0;
         long last=0,lastShot=0,lastBotShot=0;
         Random random=new Random();
+        SoundEngine sound;
         int program,posHandle,colorHandle,mvpHandle,tintHandle;
-        FloatBuffer cube;
+        FloatBuffer cube,sphere;
         float[] projection=new float[16],view=new float[16],model=new float[16],vp=new float[16],mvp=new float[16];
         static final String VERT="uniform mat4 uMVP; uniform vec4 uTint; attribute vec3 aPos; attribute vec4 aColor; varying vec4 vColor; void main(){gl_Position=uMVP*vec4(aPos,1.0);vColor=aColor*uTint;}";
         static final String FRAG="precision mediump float; varying vec4 vColor; void main(){gl_FragColor=vColor;}";
+        ArenaRenderer(SoundEngine s){sound=s;}
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
             GLES20.glClearColor(.48f,.72f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             int vs=shader(GLES20.GL_VERTEX_SHADER,VERT),fs=shader(GLES20.GL_FRAGMENT_SHADER,FRAG);
             program=GLES20.glCreateProgram();GLES20.glAttachShader(program,vs);GLES20.glAttachShader(program,fs);GLES20.glLinkProgram(program);
             posHandle=GLES20.glGetAttribLocation(program,"aPos");colorHandle=GLES20.glGetAttribLocation(program,"aColor");mvpHandle=GLES20.glGetUniformLocation(program,"uMVP");tintHandle=GLES20.glGetUniformLocation(program,"uTint");
-            cube=ByteBuffer.allocateDirect(36*7*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-            float[][] faces={{0.72f,.78f,.62f},{.48f,.58f,.42f},{.55f,.68f,.48f},{.38f,.48f,.35f},{.68f,.72f,.58f},{.42f,.52f,.38f}};
-            float[][] v={{-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,.5f},
-                         {.5f,-.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f},
-                         {-.5f,.5f,.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f},
-                         {-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f},
-                         {-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,-.5f},
-                         {.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f}};
-            cube.clear();
-            for(int f=0;f<6;f++){int[] tri={0,1,2,0,2,3};for(int t:tri){cube.put(v[f][t*3]).put(v[f][t*3+1]).put(v[f][t*3+2]);cube.put(faces[f][0]).put(faces[f][1]).put(faces[f][2]).put(1);}}
-            cube.position(0);
+            cube=makeCube();sphere=makeSphere();
+        }
+        FloatBuffer makeCube(){
+            FloatBuffer b=ByteBuffer.allocateDirect(36*7*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            float[][] v={{-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,.5f},{.5f,-.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f},{-.5f,.5f,.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f},{-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f},{-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,-.5f},{.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f}};
+            float[][] fc={{.78f,.82f,.72f},{.48f,.58f,.42f},{.55f,.68f,.48f},{.38f,.48f,.35f},{.68f,.72f,.58f},{.42f,.52f,.38f}};
+            for(int f=0;f<6;f++){int[] tri={0,1,2,0,2,3};for(int t:tri){b.put(v[f][t*3]).put(v[f][t*3+1]).put(v[f][t*3+2]);b.put(fc[f][0]).put(fc[f][1]).put(fc[f][2]).put(1);}}b.position(0);return b;
+        }
+        FloatBuffer makeSphere(){
+            int rings=12,sectors=16;FloatBuffer b=ByteBuffer.allocateDirect(rings*sectors*6*7*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            for(int y=0;y<rings;y++)for(int x=0;x<sectors;x++){
+                float a0=(float)(Math.PI*y/rings),a1=(float)(Math.PI*(y+1)/rings),b0=(float)(2*Math.PI*x/sectors),b1=(float)(2*Math.PI*(x+1)/sectors);
+                float[][] q={{(float)(Math.sin(a0)*Math.cos(b0)),(float)Math.cos(a0),(float)(Math.sin(a0)*Math.sin(b0))},{(float)(Math.sin(a1)*Math.cos(b0)),(float)Math.cos(a1),(float)(Math.sin(a1)*Math.sin(b0))},{(float)(Math.sin(a1)*Math.cos(b1)),(float)Math.cos(a1),(float)(Math.sin(a1)*Math.sin(b1))},{(float)(Math.sin(a0)*Math.cos(b1)),(float)Math.cos(a0),(float)(Math.sin(a0)*Math.sin(b1))}};
+                int[] tri={0,1,2,0,2,3};for(int k:tri){b.put(q[k][0]).put(q[k][1]).put(q[k][2]);b.put(.9f).put(.9f).put(.9f).put(1);}
+            }b.position(0);return b;
         }
         int shader(int type,String src){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,src);GLES20.glCompileShader(s);return s;}
         @Override public void onSurfaceChanged(GL10 gl,int width,int height){GLES20.glViewport(0,0,width,height);Matrix.perspectiveM(projection,0,62,(float)width/height,.1f,100);}
-        void drawCube(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
+        void draw(FloatBuffer buf,int count,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
             Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);Matrix.multiplyMM(mvp,0,vp,0,model,0);
-            GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0);
-            GLES20.glUniform4f(tintHandle,r,g,b,1);
-            cube.position(0);
-            GLES20.glEnableVertexAttribArray(posHandle);GLES20.glEnableVertexAttribArray(colorHandle);
-            GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,28,cube);
-            cube.position(3);
-            GLES20.glVertexAttribPointer(colorHandle,4,GLES20.GL_FLOAT,false,28,cube);
-            cube.position(0);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
+            GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0);GLES20.glUniform4f(tintHandle,r,g,b,1);
+            buf.position(0);GLES20.glEnableVertexAttribArray(posHandle);GLES20.glEnableVertexAttribArray(colorHandle);
+            GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,28,buf);buf.position(3);GLES20.glVertexAttribPointer(colorHandle,4,GLES20.GL_FLOAT,false,28,buf);buf.position(0);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,count);
         }
-        void character(float x,float z,float r,float g,float b,boolean crouch){
-            float body=crouch?.65f:1.0f, headY=crouch?1.15f:1.65f;
-            drawCube(x,.55f*body,z,.75f,.95f*body,.42f,r,g,b);
-            drawCube(x,headY,z,.58f,.58f,.58f,.82f,.68f,.52f);
-            drawCube(x-.22f,-.05f,z,.22f,.55f*body,.25f,.18f,.22f,.28f);
-            drawCube(x+.22f,-.05f,z,.22f,.55f*body,.25f,.18f,.22f,.28f);
-            drawCube(x,.72f*body,z-.34f,.78f,.18f,.72f,.25f,.25f,.28f);
+        void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){draw(cube,36,x,y,z,sx,sy,sz,r,g,b);}
+        void ball(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){draw(sphere,12*16*6,x,y,z,sx,sy,sz,r,g,b);}
+        void character(float x,float z,float skinR,float skinG,float skinB,boolean crouch,boolean enemy){
+            float legY=crouch?.22f:.38f, torsoY=crouch?.92f:1.15f, headY=crouch?1.62f:1.88f;
+            float shirtR=enemy?.78f:.12f,shirtG=enemy?.12f:.38f,shirtB=enemy?.16f:.88f;
+            // muscular torso, broad shoulders and chest
+            ball(x,torsoY,z,.72f,.72f,.40f,shirtR,shirtG,shirtB);
+            ball(x,torsoY+.22f,z-.035f,.76f,.36f,.42f,shirtR*.85f,shirtG*.85f,shirtB*.85f);
+            // neck and head
+            ball(x,headY-.35f,z,.22f,.25f,.22f,skinR,skinG,skinB);
+            ball(x,headY,z,.34f,.39f,.32f,skinR,skinG,skinB);
+            // hair, eyes
+            ball(x,headY+.23f,z,.35f,.17f,.33f,.12f,.09f,.07f);
+            ball(x-.12f,headY+.02f,z-.285f,.045f,.055f,.025f,.05f,.04f,.03f);
+            ball(x+.12f,headY+.02f,z-.285f,.045f,.055f,.025f,.05f,.04f,.03f);
+            // big rounded biceps and forearms
+            for(int side=-1;side<=1;side+=2){
+                float ax=x+side*.49f;
+                ball(ax,torsoY+.13f,z,.30f,.34f,.30f,skinR,skinG,skinB);
+                ball(x+side*.63f,torsoY-.20f,z-.015f,.22f,.38f,.23f,skinR*.95f,skinG*.95f,skinB*.95f);
+                ball(x+side*.66f,legY,z-.02f,.16f,.20f,.17f,skinR,skinG,skinB);
+                ball(x+side*.20f,legY-.38f,z,.19f,.42f,.20f,.16f,.18f,.22f);
+                ball(x+side*.20f,.05f,z-.07f,.22f,.12f,.32f,.08f,.09f,.11f);
+            }
+            if(enemy){
+                box(x,headY+.62f,z,.82f,.14f,.10f,.98f,.78f,.12f);
+            } else {
+                // simple chunky blaster in the player's right hand
+                box(x+.70f,torsoY-.12f,z-.46f,.16f,.16f,.62f,.18f,.20f,.23f);
+                box(x+.70f,torsoY-.12f,z-.78f,.20f,.18f,.12f,.95f,.72f,.22f);
+            }
         }
         @Override public void onDrawFrame(GL10 gl){
             long now=SystemClock.uptimeMillis();float dt=last==0?.016f:Math.min(.05f,(now-last)/1000f);last=now;
             if(!ended){
                 playerX+=moveX*dt*3.4f;playerZ+=moveZ*dt*2.7f;playerX=Math.max(-4,Math.min(4,playerX));playerZ=Math.max(.5f,Math.min(4.5f,playerZ));
-                if(jumping&&jumpY<=0)jumpV=5.0f;
+                if(jumping&&jumpY<=0){jumpV=5.0f;if(sound!=null)sound.jump();}
                 jumpY+=jumpV*dt;jumpV-=12*dt;if(jumpY<0){jumpY=0;jumpV=0;}
-                if(shooting&&now-lastShot>330){lastShot=now;if(Math.abs(playerX-botX)<1.25f && Math.abs(playerZ-botZ)<8){botHp=Math.max(0,botHp-9-random.nextInt(8));if(botHp<=0){ended=true;won=true;}}}
+                if(shooting&&now-lastShot>330){lastShot=now;if(sound!=null)sound.shot();if(Math.abs(playerX-botX)<1.45f && Math.abs(playerZ-botZ)<8){botHp=Math.max(0,botHp-9-random.nextInt(8));if(sound!=null)sound.hit();if(botHp<=0){ended=true;won=true;}}}
                 if(now-lastBotShot>1250){lastBotShot=now;playerHp=Math.max(0,playerHp-5-random.nextInt(8));botX+=(random.nextFloat()-.5f)*1.3f;botX=Math.max(-3.2f,Math.min(3.2f,botX));if(playerHp<=0){ended=true;won=false;}}
             }
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
-            Matrix.setLookAtM(view,0,playerX*.35f,5.3f,playerZ+8.5f,playerX*.2f,0,-1.8f,0,1,0);
-            Matrix.multiplyMM(vp,0,projection,0,view,0);
-            GLES20.glUseProgram(program);
-            // Blocky grass arena and checkerboard path
+            Matrix.setLookAtM(view,0,playerX*.35f,4.7f,playerZ+8.5f,playerX*.2f,.55f,-2.0f,0,1,0);
+            Matrix.multiplyMM(vp,0,projection,0,view,0);GLES20.glUseProgram(program);
+            // Bright stylized arena: grass, sand lane and colored cover
             for(int x=-5;x<=5;x++)for(int z=-7;z<=5;z++){
-                float shade=((x+z)&1)==0?1f:.88f;
-                drawCube(x,-.62f,z,1,1,1,.30f*shade,.62f*shade,.25f*shade);
-                if(z==-7||z==5||x==-5||x==5)drawCube(x,.05f,z,1,1,1,.38f,.40f,.43f);
+                float shade=((x+z)&1)==0?1f:.94f;
+                box(x,-.62f,z,1,1,1,.28f*shade,.60f*shade,.25f*shade);
             }
-            // Decorative block walls
-            for(int i=-4;i<=4;i++){drawCube(i,.1f,-7,1,1,1,.38f,.42f,.48f);drawCube(i,.1f,5,1,1,1,.38f,.42f,.48f);}
-            // Opponent with name tag represented by bright floating blocks
-            drawCube(botX,2.25f,botZ,.75f,.12f,.18f,.95f,.8f,.12f);
-            character(botX,botZ,.75f,.18f,.20f,false);
-            character(playerX,playerZ,.15f,.42f,.9f,crouching);
-            // Hit marker / bullet flash
-            if(shooting && now-lastShot<100)drawCube(playerX,1.35f+jumpY,playerZ-1.0f,.12f,.12f,.8f,1,.85f,.25f);
+            for(int i=-5;i<=5;i++){box(i,.05f,-7,1,1,1,.32f,.38f,.46f);box(i,.05f,5,1,1,1,.32f,.38f,.46f);}
+            for(int i=-3;i<=3;i+=2){box(-4,.0f,i,1,1,1,.86f,.55f,.20f);box(4,.0f,i,1,1,1,.86f,.55f,.20f);}
+            // Enemy: muscular rounded 3D character with Eehiv nameplate
+            character(botX,botZ,.83f,.65f,.50f,false,true);
+            character(playerX,playerZ,.82f,.62f,.48f,crouching,false);
+            if(shooting&&now-lastShot<100)ball(playerX+.7f,1.2f+jumpY,playerZ-.9f,.16f,.16f,.16f,1f,.78f,.2f);
         }
         void reset(){playerHp=botHp=100;playerX=botX=0;playerZ=3;botZ=-3;jumpY=jumpV=0;ended=false;won=false;lastBotShot=SystemClock.uptimeMillis();}
     }
