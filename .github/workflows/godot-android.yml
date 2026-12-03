@@ -61,9 +61,19 @@ jobs:
           EOF
 
       - name: Import project and check scripts
+        shell: bash
         run: |
-          godot --headless --editor --path GodotProject --import
-          godot --headless --path GodotProject --quit
+          set -o pipefail
+          godot --headless --editor --path GodotProject --import 2>&1 | tee /tmp/godot-import.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR:" /tmp/godot-import.log; then
+            echo "Godot import reported script/resource errors."
+            exit 1
+          fi
+          godot --headless --path GodotProject --quit 2>&1 | tee /tmp/godot-run.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR:" /tmp/godot-run.log; then
+            echo "Godot startup reported script/resource errors."
+            exit 1
+          fi
 
       - name: Export Android APK
         run: |
