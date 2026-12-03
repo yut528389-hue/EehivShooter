@@ -79,7 +79,7 @@ func _refresh_touch_controls() -> void:
                     left_steer = axis
                     if joystick_knob:
                         var knob_offset := Vector2(clampf(offset.x, -radius, radius), clampf(offset.y, -radius, radius))
-                        joystick_knob.position = Vector2(50, 50) + knob_offset * (44.0 / radius) - Vector2(22, 22)
+                        joystick_knob.position = Vector2(71, 71) + knob_offset * (44.0 / radius) - Vector2(22, 22)
             elif point.x <= viewport_size.x * 0.23:
                 left_steer = minf(left_steer, -1.0)
             elif point.x <= viewport_size.x * 0.47:
@@ -90,7 +90,7 @@ func _refresh_touch_controls() -> void:
             else:
                 brake_pressed = true
     if steering_mode == "joystick" and absf(left_steer) < 0.001 and joystick_knob:
-        joystick_knob.position = Vector2(28, 28)
+        joystick_knob.position = Vector2(49, 49)
     steering = left_steer * steering_sensitivity
     accelerating = gas_pressed
     braking = brake_pressed
@@ -613,7 +613,7 @@ func _build_hud() -> void:
     joystick_ring.add_theme_stylebox_override("panel", ring_style)
     root.add_child(joystick_ring)
     joystick_knob = _label("●", 44, Color(0.28, 0.86, 1.0))
-    joystick_knob.position = Vector2(50, 50) - Vector2(22, 22)
+    joystick_knob.position = Vector2(71, 71) - Vector2(22, 22)
     joystick_ring.add_child(joystick_knob)
     joystick_ring.visible = steering_mode == "joystick"
 
