@@ -1,10 +1,10 @@
 extends Node3D
 
 # SHACAL: Open City — mobile free-roam driving prototype.
-const CITY_LIMIT := 270.0
-const ROAD_WIDTH := 20.0
-const ROAD_COORDS := [-240.0, -160.0, -80.0, 0.0, 80.0, 160.0, 240.0]
-const BLOCK_CENTERS := [-200.0, -120.0, -40.0, 40.0, 120.0, 200.0]
+const CITY_LIMIT := 370.0
+const ROAD_WIDTH := 22.0
+const ROAD_COORDS := [-320.0, -240.0, -160.0, -80.0, 0.0, 80.0, 160.0, 240.0, 320.0]
+const BLOCK_CENTERS := [-280.0, -200.0, -120.0, -40.0, 40.0, 120.0, 200.0, 280.0]
 
 var world_root: Node3D
 var player: Node3D
@@ -26,6 +26,7 @@ var selected_car := 0
 var traffic: Array[Dictionary] = []
 var rivals: Array[Dictionary] = []
 var touch_points: Dictionary = {}
+var joystick_knob: Label
 var steering_mode := "joystick"
 var steering_sensitivity := 1.0
 var music_volume_db := -7.0
@@ -72,9 +73,13 @@ func _refresh_touch_controls() -> void:
             if steering_mode == "joystick":
                 var center := Vector2(viewport_size.x * 0.18, viewport_size.y * 0.78)
                 var radius := viewport_size.x * 0.13
-                var axis := clampf((point.x - center.x) / radius, -1.0, 1.0)
+                var offset := point - center
+                var axis := clampf(offset.x / radius, -1.0, 1.0)
                 if absf(axis) > absf(left_steer):
                     left_steer = axis
+                    if joystick_knob:
+                        var knob_offset := Vector2(clampf(offset.x, -radius, radius), clampf(offset.y, -radius, radius))
+                        joystick_knob.position = Vector2(50, 50) + knob_offset * (44.0 / radius) - Vector2(22, 22)
             elif point.x <= viewport_size.x * 0.23:
                 left_steer = minf(left_steer, -1.0)
             elif point.x <= viewport_size.x * 0.47:
@@ -84,6 +89,8 @@ func _refresh_touch_controls() -> void:
                 gas_pressed = true
             else:
                 brake_pressed = true
+    if steering_mode == "joystick" and not touch_points.is_empty() and absf(left_steer) < 0.001 and joystick_knob:
+        joystick_knob.position = Vector2(28, 28)
     steering = left_steer * steering_sensitivity
     accelerating = gas_pressed
     braking = brake_pressed
@@ -308,21 +315,21 @@ func _build_environment() -> void:
     sun.directional_shadow_max_distance = 115.0
     world_root.add_child(sun)
 
-    _box("CityGround", Vector3(0, -0.55, 0), Vector3(570, 0.7, 570), Color(0.12, 0.22, 0.15), world_root)
+    _box("CityGround", Vector3(0, -0.55, 0), Vector3(770, 0.7, 770), Color(0.12, 0.22, 0.15), world_root)
 
 func _build_city() -> void:
     for road_x in ROAD_COORDS:
-        _box("NorthSouthRoad", Vector3(road_x, -0.12, 0), Vector3(ROAD_WIDTH, 0.28, 370), Color(0.055, 0.063, 0.073), world_root)
-        _box("WestSidewalk", Vector3(road_x - 10.1, -0.02, 0), Vector3(2.2, 0.35, 370), Color(0.34, 0.36, 0.36), world_root)
+        _box("NorthSouthRoad", Vector3(road_x, -0.12, 0), Vector3(ROAD_WIDTH, 0.28, 530), Color(0.055, 0.063, 0.073), world_root)
+        _box("WestSidewalk", Vector3(road_x - 10.1, -0.02, 0), Vector3(2.2, 0.35, 530), Color(0.34, 0.36, 0.36), world_root)
         _box("EastSidewalk", Vector3(road_x + 10.1, -0.02, 0), Vector3(2.2, 0.35, 370), Color(0.34, 0.36, 0.36), world_root)
-        for z in range(-255, 256, 12):
+        for z in range(-335, 336, 12):
             _box("RoadDash", Vector3(road_x, 0.035, float(z)), Vector3(0.16, 0.035, 5.2), Color(0.9, 0.83, 0.61), world_root)
 
     for road_z in ROAD_COORDS:
-        _box("EastWestRoad", Vector3(0, -0.12, road_z), Vector3(370, 0.28, ROAD_WIDTH), Color(0.055, 0.063, 0.073), world_root)
-        _box("NorthSidewalk", Vector3(0, -0.02, road_z - 10.1), Vector3(370, 0.35, 2.2), Color(0.34, 0.36, 0.36), world_root)
+        _box("EastWestRoad", Vector3(0, -0.12, road_z), Vector3(530, 0.28, ROAD_WIDTH), Color(0.055, 0.063, 0.073), world_root)
+        _box("NorthSidewalk", Vector3(0, -0.02, road_z - 10.1), Vector3(530, 0.35, 2.2), Color(0.34, 0.36, 0.36), world_root)
         _box("SouthSidewalk", Vector3(0, -0.02, road_z + 10.1), Vector3(370, 0.35, 2.2), Color(0.34, 0.36, 0.36), world_root)
-        for x in range(-255, 256, 12):
+        for x in range(-335, 336, 12):
             _box("RoadDash", Vector3(float(x), 0.035, road_z), Vector3(5.2, 0.035, 0.16), Color(0.9, 0.83, 0.61), world_root)
 
     _build_blocks()
@@ -338,7 +345,7 @@ func _build_blocks() -> void:
     ]
     for bx in BLOCK_CENTERS:
         for bz in BLOCK_CENTERS:
-            var is_park := (int(bx) == 30 and int(bz) == -30) or (int(bx) == -90 and int(bz) == 90)
+            var is_park := (int(bx) == 40 and int(bz) == -40) or (int(bx) == -120 and int(bz) == 120)
             if is_park:
                 _build_park(Vector3(bx, 0, bz))
                 continue
@@ -400,14 +407,14 @@ func _build_park(center: Vector3) -> void:
 
 func _build_street_props() -> void:
     for road in ROAD_COORDS:
-        for offset in range(-230, 231, 30):
+        for offset in range(-320, 321, 30):
             _street_light(Vector3(road - 11.8, 0, float(offset)))
             _street_light(Vector3(road + 11.8, 0, float(offset)))
             if offset % 60 == 0:
                 _tree(Vector3(road - 14.0, 0, float(offset) + 8.0))
                 _tree(Vector3(road + 14.0, 0, float(offset) - 8.0))
     for road in ROAD_COORDS:
-        for offset in range(-150, 151, 30):
+        for offset in range(-300, 301, 30):
             _street_light(Vector3(float(offset), 0, road - 11.8))
             _street_light(Vector3(float(offset), 0, road + 11.8))
 
@@ -437,7 +444,7 @@ func _build_traffic() -> void:
     for i in range(10):
         var road_index := i % ROAD_COORDS.size()
         var lane_x: float = ROAD_COORDS[road_index] + (3.0 if i % 2 == 0 else -3.0)
-        var car := _make_car("Traffic_%02d" % i, colors[i % colors.size()], Vector3(lane_x, 0.15, -220.0 + float(i) * 44.0), world_root, 0.78)
+        var car := _make_car("Traffic_%02d" % i, colors[i % colors.size()], Vector3(lane_x, 0.15, -320.0 + float(i) * 64.0), world_root, 0.78)
         var direction := 1.0 if i % 2 == 0 else -1.0
         if direction < 0:
             car.rotation.y = PI
@@ -448,18 +455,18 @@ func _update_traffic(delta: float) -> void:
         var car: Node3D = entry["node"]
         var direction: float = entry["direction"]
         car.position.z += direction * float(entry["speed"]) * delta
-        if car.position.z > 255.0:
-            car.position.z = -255.0
-        elif car.position.z < -255.0:
-            car.position.z = 255.0
+        if car.position.z > 335.0:
+            car.position.z = -335.0
+        elif car.position.z < -335.0:
+            car.position.z = 335.0
 
 func _build_rivals() -> void:
     rivals.clear()
     var names := ["EEHIV", "NUMPADOV", "RIGHTCODE"]
     var colors := [Color(0.04, 0.62, 1.0), Color(0.72, 0.12, 0.9), Color(1.0, 0.32, 0.045)]
-    var lanes := [-163.0, 83.0, 243.0]
+    var lanes := [-243.0, 83.0, 323.0]
     for i in range(names.size()):
-        var rival_car := _make_car("Rival_" + names[i], colors[i], Vector3(lanes[i], 0.15, -180.0 + float(i) * 110.0), world_root, 0.9)
+        var rival_car := _make_car("Rival_" + names[i], colors[i], Vector3(lanes[i], 0.15, -280.0 + float(i) * 180.0), world_root, 0.9)
         var name_tag := Label3D.new()
         name_tag.text = names[i]
         name_tag.position = Vector3(0, 3.2, 0)
@@ -538,10 +545,10 @@ func _update_car(delta: float) -> void:
     for entry in rivals:
         var rival_car: Node3D = entry["node"]
         rival_car.position.z += float(entry["direction"]) * float(entry["speed"]) * delta
-        if rival_car.position.z > 255.0:
-            rival_car.position.z = -255.0
-        elif rival_car.position.z < -255.0:
-            rival_car.position.z = 255.0
+        if rival_car.position.z > 335.0:
+            rival_car.position.z = -335.0
+        elif rival_car.position.z < -335.0:
+            rival_car.position.z = 335.0
     var target_speed := 0.0
     if accelerating:
         target_speed = 48.0
@@ -605,9 +612,9 @@ func _build_hud() -> void:
     ring_style.set_corner_radius_all(71)
     joystick_ring.add_theme_stylebox_override("panel", ring_style)
     root.add_child(joystick_ring)
-    var joystick_mark := _label("●", 44, Color(0.28, 0.86, 1.0))
-    joystick_mark.position = Vector2(48, 37)
-    joystick_ring.add_child(joystick_mark)
+    joystick_knob = _label("●", 44, Color(0.28, 0.86, 1.0))
+    joystick_knob.position = Vector2(50, 50) - Vector2(22, 22)
+    joystick_ring.add_child(joystick_knob)
 
     var brake_panel := Panel.new()
     brake_panel.position = Vector2(-390, -112)
@@ -661,6 +668,7 @@ func _return_to_menu() -> void:
     traffic.clear()
     rivals.clear()
     touch_points.clear()
+    joystick_knob = null
     _build_menu()
 
 func _control_button(parent: Control, caption: String, offset: Vector2, dimensions: Vector2, down: Callable, up: Callable) -> void:
