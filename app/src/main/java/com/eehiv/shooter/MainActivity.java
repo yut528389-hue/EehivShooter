@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();
             if(renderer==null)return;
-            if(!renderer.menu&&!renderer.finished&&tts!=null&&SystemClock.uptimeMillis()>nextVocal){String[] lines={\"Еехив, еехив, еехив!\",\"Шакал, шакал, шакал!\",\"Еехив! Шакал!\"};tts.speak(lines[(int)(Math.random()*lines.length)],TextToSpeech.QUEUE_FLUSH,null,\"race-vocal\");nextVocal=SystemClock.uptimeMillis()+9000+(long)(Math.random()*7000);}
+            if(!renderer.menu&&!renderer.finished&&tts!=null&&SystemClock.uptimeMillis()>nextVocal){String[] lines={"Еехив, еехив, еехив!","Шакал, шакал, шакал!","Еехив! Шакал!"};tts.speak(lines[(int)(Math.random()*lines.length)],TextToSpeech.QUEUE_FLUSH,null,"race-vocal");nextVocal=SystemClock.uptimeMillis()+9000+(long)(Math.random()*7000);}
             if(renderer.menu){
                 p.setShader(null);c.drawColor(0xff080d16);
                 p.setColor(0xff121e30);c.drawRect(0,h*.50f,w,h,p);
