@@ -6,89 +6,183 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.opengl.GLSurfaceView;
+import android.opengl.GLES20;
+import android.opengl.Matrix;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.Window;
 import android.view.WindowManager;
-import android.os.SystemClock;
+import android.widget.FrameLayout;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.Random;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
 
 public class MainActivity extends Activity {
-    @Override public void onCreate(Bundle b) {
-        super.onCreate(b);
+    private ArenaRenderer renderer;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        setContentView(new Arena());
+        getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
+        FrameLayout root = new FrameLayout(this);
+        GLSurfaceView game = new GLSurfaceView(this);
+        game.setEGLContextClientVersion(2);
+        renderer = new ArenaRenderer();
+        game.setRenderer(renderer);
+        game.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        root.addView(game, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(new Controls(), new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
     }
 
-    class Arena extends View {
+    class Controls extends View {
         Paint p = new Paint(3);
-        Random random = new Random();
-        float playerHp=100, botHp=100;
-        float playerX=.5f, botX=.5f;
-        long lastBotShot=0, lastFrame=0;
-        boolean ended=false, won=false;
-        String message="";
-        Arena(){ super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE,null); }
-
-        void text(Canvas c,String s,float x,float y,float size,int color){
-            p.setColor(color); p.setTextSize(size); p.setTypeface(Typeface.create("sans-serif-bold",Typeface.BOLD)); p.setTextAlign(Paint.Align.CENTER); c.drawText(s,x,y,p);
-        }
-        void rect(Canvas c,float l,float t,float r,float b,int color,float rad){
-            p.setColor(color); c.drawRoundRect(l,t,r,b,rad,rad,p);
-        }
-        @Override protected void onDraw(Canvas c){
+        float joyX, joyY;
+        boolean moving, shooting, jumping, crouching;
+        float downX, downY;
+        Controls() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        void circle(Canvas c,float x,float y,float r,int color){p.setColor(color);c.drawCircle(x,y,r,p);}
+        void label(Canvas c,String s,float x,float y,float size){p.setColor(Color.WHITE);p.setTextSize(size);p.setTypeface(Typeface.create("sans-serif-bold",1));p.setTextAlign(Paint.Align.CENTER);c.drawText(s,x,y,p);}
+        @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
-            float w=getWidth(), h=getHeight();
-            c.drawColor(Color.rgb(13,18,31));
-            // Arena floor and center divider
-            rect(c,0,h*.48f,w,h*.49f,Color.rgb(48,62,83),2);
-            for(int i=0;i<8;i++){ p.setColor(Color.argb(35,120,160,210)); c.drawLine(i*w/8,h*.1f,i*w/8,h*.9f,p); }
-            text(c,"EEHIV SHOOTER",w/2,h*.075f,w*.065f,Color.WHITE);
-            text(c,"БОТ",w/2,h*.15f,w*.04f,Color.LTGRAY);
-            text(c,"Eehiv",botX*w,h*.225f,w*.07f,Color.rgb(255,105,105));
-            // Bot character
-            p.setColor(Color.rgb(190,55,65)); c.drawCircle(botX*w,h*.29f,w*.075f,p);
-            p.setColor(Color.rgb(245,190,160)); c.drawCircle(botX*w,h*.255f,w*.035f,p);
-            rect(c,w*.12f,h*.34f,w*.88f,h*.365f,Color.DKGRAY,12);
-            rect(c,w*.12f,h*.34f,w*(.12f+.76f*botHp/100f),h*.365f,Color.rgb(235,65,75),12);
-            text(c,""+(int)botHp+" HP",w/2,h*.325f,w*.035f,Color.WHITE);
-
-            // Player
-            p.setColor(Color.rgb(50,145,240)); c.drawCircle(playerX*w,h*.75f,w*.075f,p);
-            p.setColor(Color.rgb(245,195,160)); c.drawCircle(playerX*w,h*.715f,w*.035f,p);
-            text(c,"ТЫ",w/2,h*.84f,w*.045f,Color.WHITE);
-            rect(c,w*.12f,h*.87f,w*.88f,h*.895f,Color.DKGRAY,12);
-            rect(c,w*.12f,h*.87f,w*(.12f+.76f*playerHp/100f),h*.895f,Color.rgb(45,205,125),12);
-            text(c,""+(int)playerHp+" HP",w/2,h*.925f,w*.035f,Color.WHITE);
-            text(c,"НАЖИМАЙ НА ПОЛЕ, ЧТОБЫ СТРЕЛЯТЬ",w/2,h*.965f,w*.032f,Color.LTGRAY);
-
-            long now=SystemClock.uptimeMillis();
-            if(!ended && now-lastBotShot>1050){
-                lastBotShot=now;
-                playerHp=Math.max(0,playerHp-(7+random.nextInt(9)));
-                botX=Math.max(.2f,Math.min(.8f,botX+(random.nextFloat()-.5f)*.18f));
-                if(playerHp<=0){ended=true;won=false;message="Eehiv победил!";}
+            float w=getWidth(),h=getHeight();
+            // Crosshair
+            p.setColor(Color.WHITE);p.setStrokeWidth(3);
+            c.drawLine(w/2-13,h/2,w/2-4,h/2,p);c.drawLine(w/2+4,h/2,w/2+13,h/2,p);
+            c.drawLine(w/2,h/2-13,w/2,h/2-4,p);c.drawLine(w/2,h/2+4,w/2,h/2+13,p);
+            // Health bars
+            p.setColor(0x99000000);c.drawRoundRect(w*.06f,h*.055f,w*.94f,h*.085f,12,12,p);
+            p.setColor(0xff35d07f);c.drawRoundRect(w*.06f,h*.055f,w*(.06f+.88f*renderer.playerHp/100f),h*.085f,12,12,p);
+            label(c,"ТЫ  "+(int)renderer.playerHp+" HP",w*.22f,h*.045f,w*.038f);
+            p.setColor(0x99000000);c.drawRoundRect(w*.06f,h*.105f,w*.94f,h*.135f,12,12,p);
+            p.setColor(0xffef5555);c.drawRoundRect(w*.06f,h*.105f,w*(.06f+.88f*renderer.botHp/100f),h*.135f,12,12,p);
+            label(c,"EEHIV  "+(int)renderer.botHp+" HP",w*.5f,h*.097f,w*.038f);
+            // Joystick
+            float jx=w*.19f,jy=h*.81f;
+            circle(c,jx,jy,w*.105f,0x55222222);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0x99ffffff);c.drawCircle(jx,jy,w*.105f,p);p.setStyle(Paint.Style.FILL);
+            float kx=moving?jx+joyX*w*.065f:jx, ky=moving?jy+joyY*w*.065f:jy;
+            circle(c,kx,ky,w*.045f,0x99dce8f5);
+            // Action buttons
+            float sx=w*.84f, sy=h*.80f;
+            circle(c,sx,sy,w*.095f,shooting?0xccff684e:0x995b2630);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0xddffffff);c.drawCircle(sx,sy,w*.095f,p);p.setStyle(Paint.Style.FILL);
+            label(c,"ОГОНЬ",sx,sy+8,w*.035f);
+            circle(c,w*.83f,h*.60f,w*.065f,jumping?0xcc4c9fff:0x995b7695);
+            label(c,"ПРЫЖОК",w*.83f,h*.605f,w*.027f);
+            circle(c,w*.66f,h*.68f,w*.06f,crouching?0xcc4c9fff:0x995b7695);
+            label(c,"ПРИСЕСТЬ",w*.66f,h*.685f,w*.023f);
+            if(renderer.ended){
+                p.setColor(0xcc07101f);c.drawRoundRect(w*.08f,h*.38f,w*.92f,h*.60f,24,24,p);
+                label(c,renderer.won?"ПОБЕДА!":"ПОРАЖЕНИЕ",w/2,h*.47f,w*.075f);
+                label(c,"Нажми в центре, чтобы начать заново",w/2,h*.535f,w*.032f);
             }
-            if(ended){
-                rect(c,w*.08f,h*.40f,w*.92f,h*.60f,Color.rgb(25,32,49),24);
-                text(c,message,w/2,h*.485f,w*.065f,won?Color.GREEN:Color.RED);
-                text(c,"Нажми, чтобы сыграть снова",w/2,h*.54f,w*.038f,Color.WHITE);
-            }
-            postInvalidateDelayed(80);
         }
-        @Override public boolean onTouchEvent(MotionEvent e){
-            if(e.getAction()==MotionEvent.ACTION_DOWN){
-                float x=e.getX()/getWidth();
-                if(ended){playerHp=100;botHp=100;ended=false;message="";lastBotShot=SystemClock.uptimeMillis();return true;}
-                playerX=Math.max(.15f,Math.min(.85f,x));
-                // A shot hits when the player aims close to the bot.
-                if(Math.abs(playerX-botX)<.30f){
-                    botHp=Math.max(0,botHp-(18+random.nextInt(13)));
-                    if(botHp<=0){ended=true;won=true;message="ПОБЕДА! Eehiv побеждён!";}
-                }
-                return true;
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            float x=e.getX(),y=e.getY(),w=getWidth(),h=getHeight();
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN){
+                if(renderer.ended){ if(x>w*.08f&&x<w*.92f&&y>h*.35f&&y<h*.65f) renderer.reset(); invalidate(); return true; }
+                if(x<w*.43f && y>h*.58f){moving=true;downX=x;downY=y;updateJoy(x,y);}
+                else if(x>w*.70f && y>h*.68f){shooting=true;}
+                else if(x>w*.72f && y>h*.51f){jumping=true;}
+                else if(x>w*.55f && x<w*.76f && y>h*.59f){crouching=true;}
+                sync();invalidate();return true;
+            }
+            if(action==MotionEvent.ACTION_MOVE){
+                if(moving){int idx=e.findPointerIndex(e.getPointerId(0));updateJoy(e.getX(idx),e.getY(idx));}
+                sync();invalidate();return true;
+            }
+            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL){
+                moving=false;shooting=false;jumping=false;crouching=false;joyX=joyY=0;sync();invalidate();return true;
             }
             return true;
         }
+        void updateJoy(float x,float y){joyX=Math.max(-1,Math.min(1,(x-downX)/(getWidth()*.085f)));joyY=Math.max(-1,Math.min(1,(y-downY)/(getHeight()*.085f)));}
+        void sync(){renderer.moveX=joyX;renderer.moveZ=joyY;renderer.shooting=shooting;renderer.jumping=jumping;renderer.crouching=crouching;}
+    }
+
+    static class ArenaRenderer implements GLSurfaceView.Renderer {
+        volatile float playerHp=100,botHp=100,moveX=0,moveZ=0;
+        volatile boolean shooting=false,jumping=false,crouching=false,ended=false,won=false;
+        float playerX=0,playerZ=3.0f,botX=0,botZ=-3.0f,jumpY=0,jumpV=0;
+        long last=0,lastShot=0,lastBotShot=0;
+        Random random=new Random();
+        int program,posHandle,colorHandle,mvpHandle;
+        FloatBuffer cube;
+        float[] projection=new float[16],view=new float[16],model=new float[16],vp=new float[16],mvp=new float[16];
+        static final String VERT="uniform mat4 uMVP; attribute vec3 aPos; attribute vec4 aColor; varying vec4 vColor; void main(){gl_Position=uMVP*vec4(aPos,1.0);vColor=aColor;}";
+        static final String FRAG="precision mediump float; varying vec4 vColor; void main(){gl_FragColor=vColor;}";
+        @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
+            GLES20.glClearColor(.48f,.72f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            int vs=shader(GLES20.GL_VERTEX_SHADER,VERT),fs=shader(GLES20.GL_FRAGMENT_SHADER,FRAG);
+            program=GLES20.glCreateProgram();GLES20.glAttachShader(program,vs);GLES20.glAttachShader(program,fs);GLES20.glLinkProgram(program);
+            posHandle=GLES20.glGetAttribLocation(program,"aPos");colorHandle=GLES20.glGetAttribLocation(program,"aColor");mvpHandle=GLES20.glGetUniformLocation(program,"uMVP");
+            cube=ByteBuffer.allocateDirect(36*7*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            float[][] faces={{0.72f,.78f,.62f},{.48f,.58f,.42f},{.55f,.68f,.48f},{.38f,.48f,.35f},{.68f,.72f,.58f},{.42f,.52f,.38f}};
+            float[][] v={{-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,.5f},
+                         {.5f,-.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f},
+                         {-.5f,.5f,.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f},
+                         {-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f},
+                         {-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,-.5f},
+                         {.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f}};
+            cube.clear();
+            for(int f=0;f<6;f++){int[] tri={0,1,2,0,2,3};for(int t:tri){cube.put(v[f][t*3]).put(v[f][t*3+1]).put(v[f][t*3+2]);cube.put(faces[f][0]).put(faces[f][1]).put(faces[f][2]).put(1);}}
+            cube.position(0);
+        }
+        int shader(int type,String src){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,src);GLES20.glCompileShader(s);return s;}
+        @Override public void onSurfaceChanged(GL10 gl,int width,int height){GLES20.glViewport(0,0,width,height);Matrix.perspectiveM(projection,0,62,(float)width/height,.1f,100);}
+        void drawCube(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
+            Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);Matrix.multiplyMM(mvp,0,vp,0,model,0);
+            GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0);
+            // Tint face colors by object material.
+            FloatBuffer data=cube.duplicate();data.position(0);
+            float[] tinted=new float[36*7];for(int i=0;i<36;i++){int k=i*7;tinted[k]=cube.get(k);tinted[k+1]=cube.get(k+1);tinted[k+2]=cube.get(k+2);tinted[k+3]=r; tinted[k+4]=g;tinted[k+5]=b;tinted[k+6]=1;}
+            FloatBuffer buf=ByteBuffer.allocateDirect(tinted.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();buf.put(tinted).position(0);
+            GLES20.glEnableVertexAttribArray(posHandle);GLES20.glEnableVertexAttribArray(colorHandle);
+            buf.position(0);GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,28,buf);
+            buf.position(3);GLES20.glVertexAttribPointer(colorHandle,4,GLES20.GL_FLOAT,false,28,buf);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
+        }
+        void character(float x,float z,float r,float g,float b,boolean crouch){
+            float body=crouch?.65f:1.0f, headY=crouch?1.15f:1.65f;
+            drawCube(x,.55f*body,z,.75f,.95f*body,.42f,r,g,b);
+            drawCube(x,headY,z,.58f,.58f,.58f,.82f,.68f,.52f);
+            drawCube(x-.22f,-.05f,z,.22f,.55f*body,.25f,.18f,.22f,.28f);
+            drawCube(x+.22f,-.05f,z,.22f,.55f*body,.25f,.18f,.22f,.28f);
+            drawCube(x,.72f*body,z-.34f,.78f,.18f,.72f,.25f,.25f,.28f);
+        }
+        @Override public void onDrawFrame(GL10 gl){
+            long now=SystemClock.uptimeMillis();float dt=last==0?.016f:Math.min(.05f,(now-last)/1000f);last=now;
+            if(!ended){
+                playerX+=moveX*dt*3.4f;playerZ+=moveZ*dt*2.7f;playerX=Math.max(-4,Math.min(4,playerX));playerZ=Math.max(.5f,Math.min(4.5f,playerZ));
+                if(jumping&&jumpY<=0)jumpV=5.0f;
+                jumpY+=jumpV*dt;jumpV-=12*dt;if(jumpY<0){jumpY=0;jumpV=0;}
+                if(shooting&&now-lastShot>330){lastShot=now;if(Math.abs(playerX-botX)<1.25f && Math.abs(playerZ-botZ)<8){botHp=Math.max(0,botHp-9-random.nextInt(8));if(botHp<=0){ended=true;won=true;}}}
+                if(now-lastBotShot>1250){lastBotShot=now;playerHp=Math.max(0,playerHp-5-random.nextInt(8));botX+=(random.nextFloat()-.5f)*1.3f;botX=Math.max(-3.2f,Math.min(3.2f,botX));if(playerHp<=0){ended=true;won=false;}}
+            }
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
+            Matrix.setLookAtM(view,0,playerX*.35f,5.3f,playerZ+8.5f,playerX*.2f,0,-1.8f,0,1,0);
+            Matrix.multiplyMM(vp,0,projection,0,view,0);
+            GLES20.glUseProgram(program);
+            // Blocky grass arena and checkerboard path
+            for(int x=-5;x<=5;x++)for(int z=-7;z<=5;z++){
+                float shade=((x+z)&1)==0?1f:.88f;
+                drawCube(x,-.62f,z,1,1,1,.30f*shade,.62f*shade,.25f*shade);
+                if(z==-7||z==5||x==-5||x==5)drawCube(x,.05f,z,1,1,1,.38f,.40f,.43f);
+            }
+            // Decorative block walls
+            for(int i=-4;i<=4;i++){drawCube(i,.1f,-7,1,1,1,.38f,.42f,.48f);drawCube(i,.1f,5,1,1,1,.38f,.42f,.48f);}
+            // Opponent with name tag represented by bright floating blocks
+            drawCube(botX,2.25f,botZ,.75f,.12f,.18f,.95f,.8f,.12f);
+            character(botX,botZ,.75f,.18f,.20f,false);
+            character(playerX,playerZ,.15f,.42f,.9f,crouching);
+            // Hit marker / bullet flash
+            if(shooting && now-lastShot<100)drawCube(playerX,1.35f+jumpY,playerZ-1.0f,.12f,.12f,.8f,1,.85f,.25f);
+        }
+        void reset(){playerHp=botHp=100;playerX=botX=0;playerZ=3;botZ=-3;jumpY=jumpV=0;ended=false;won=false;lastBotShot=SystemClock.uptimeMillis();}
     }
 }
