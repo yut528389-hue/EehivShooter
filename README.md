@@ -1,26 +1,35 @@
 # SHACAL: Street Racing
 
-An original Android 3D street-racing prototype built with Java and OpenGL ES 2.0. No Unity required.
+An original Android 3D street-racing game prototype built with Godot 4.4.1.
 
-## Current prototype
-- Landscape Android game with a first-person cockpit camera.
-- Main menu with three selectable tracks: Neon City, Coast Highway, Desert Run.
-- Three selectable original low-poly car styles.
-- Random rival lineup using the names rightcod, eehiv, and numpadov.
-- Touch steering, accelerator, brake, and drift controls.
-- Procedurally generated phonk-inspired instrumental loop and randomized Russian TTS callouts: “Еехив, еехив, еехив” and “Шакал, шакал, шакал”.
-- Three-lap race prototype with speed and position HUD.
+## Android build
 
-## Build APK
-The project is a standard Android Gradle project. Every push to `main` starts GitHub Actions.
+The recommended APK is produced by the **Build Godot 4 Android APK** workflow.
 
-1. Open the **Actions** tab in this repository.
-2. Select the latest **Build Android APK** run.
-3. Wait until it finishes successfully.
-4. Open the run and download the **SHACAL-Racing-APK** artifact.
-5. Extract the ZIP and install `app-debug.apk` on your Android device.
+1. Open the repository's **Actions** tab.
+2. Open the latest successful **Build Godot 4 Android APK** run.
+3. Download the **SHACAL-Godot-APK** artifact (GitHub downloads it as a ZIP).
+4. Extract the ZIP and install the APK inside it on Android.
 
-## Project location
-The Android source is in `app/src/main/java/com/eehiv/shooter/MainActivity.java`.
+Do not install the ZIP itself. The older **Build Android APK** workflow is a separate legacy OpenGL build.
 
-This is an early playable prototype. Car bodies and environments are procedural low-poly models, not imported photorealistic assets. Further work can add detailed vehicle meshes, improved road geometry, collisions, and more advanced audio.
+## Features
+
+- Landscape mobile display with sensor-based landscape rotation.
+- Three locations: Neon City, Coast Highway, Desert Run.
+- Procedurally built 3D city, road, street lights, trees and cars.
+- Touch controls for steering, acceleration and braking.
+- First-person / chase camera toggle.
+- Rival cars named rightcod, eehiv and numpadov.
+
+## Add the supplied soundtrack
+
+Upload the MP3 soundtrack into this exact repository path:
+
+`GodotProject/audio/menu_theme.mp3`
+
+The game is already configured to start this track at launch and loop it continuously through the menu and races. Until that file is uploaded, the game will launch without background music.
+
+## Project notes
+
+The Android game source is in `GodotProject/main.gd`. The project is optimized to keep the procedural city lighter on mobile devices. The APK size should grow from real assets (textures, meshes, audio), not artificial padding.
