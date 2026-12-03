@@ -194,11 +194,13 @@ public class MainActivity extends Activity {
         String positionText(){int posi=1;for(int i=0;i<rivalCount;i++)if(rivals[i].z>playerZ)posi++;return posi+" / "+(rivalCount+1);}
         String rivalsLine(){String s="";for(int i=0;i<rivalCount;i++){if(i>0)s+="   ";s+=rivals[i].name;}return s;}
         void startRace(){
-            menu=false;finished=false;won=false;speed=0;playerZ=0;playerLane=0;lap=1;startTime=SystemClock.uptimeMillis();
+            // Prepare every race object before exposing the running state to the GL thread.
+            finished=false;won=false;speed=0;playerZ=0;playerLane=0;lap=1;startTime=SystemClock.uptimeMillis();
             String[] copy=names.clone();for(int i=copy.length-1;i>0;i--){int j=random.nextInt(i+1);String t=copy[i];copy[i]=copy[j];copy[j]=t;}
             rivalCount=2+random.nextInt(2);
             int[] colors={0xffdb3d34,0xff267be8,0xffe4bd36};
             for(int i=0;i<rivalCount;i++)rivals[i]=new Racer(copy[i],25+i*24,(i%2==0? -2.6f:2.6f),23+random.nextFloat()*7,colors[i]);
+            menu=false;
         }
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig c){
             GLES20.glClearColor(.34f,.48f,.64f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);
