@@ -24,6 +24,8 @@ func _build_menu() -> void:
     var content := backdrop.get_child(1) as VBoxContainer
     if content == null:
         return
+    content.position = Vector2(-310, -345)
+    content.size = Vector2(620, 690)
 
     var size_button := _make_button(_control_size_caption(), 0, 44)
     size_button.name = "ControlSizeSettingsButton"
