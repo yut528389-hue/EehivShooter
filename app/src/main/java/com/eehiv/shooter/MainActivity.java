@@ -31,16 +31,18 @@ import javax.microedition.khronos.opengles.GL10;
 public class MainActivity extends Activity {
     private RaceRenderer renderer;
     private RaceAudio audio;
+    private GLSurfaceView surface;
     private TextToSpeech tts;
+    private volatile boolean ttsReady=false;
     private long nextVocal;
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
         audio=new RaceAudio(); RaceAudio.context=this; audio.init();
-        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("ru"));tts.setPitch(.72f);tts.setSpeechRate(1.12f);}});
+        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&tts!=null){try{int languageResult=tts.setLanguage(new Locale("ru"));ttsReady=languageResult!=TextToSpeech.LANG_MISSING_DATA&&languageResult!=TextToSpeech.LANG_NOT_SUPPORTED;if(ttsReady){tts.setPitch(.72f);tts.setSpeechRate(1.12f);}}catch(Exception ignored){ttsReady=false;}}});
         FrameLayout root=new FrameLayout(this);
-        GLSurfaceView surface=new GLSurfaceView(this);
+        surface=new GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
         renderer=new RaceRenderer(audio);
         surface.setRenderer(renderer);
@@ -49,8 +51,9 @@ public class MainActivity extends Activity {
         root.addView(new RaceControls(),new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
     }
-    @Override protected void onResume(){super.onResume();}
-    @Override protected void onDestroy(){if(audio!=null)audio.release();if(tts!=null){tts.stop();tts.shutdown();}super.onDestroy();}
+    @Override protected void onResume(){super.onResume();if(surface!=null)surface.onResume();}
+    @Override protected void onPause(){if(surface!=null)surface.onPause();if(tts!=null){try{tts.stop();}catch(Exception ignored){}}super.onPause();}
+    @Override protected void onDestroy(){if(audio!=null)audio.release();if(tts!=null){try{tts.stop();tts.shutdown();}catch(Exception ignored){}}super.onDestroy();}
     private class RaceControls extends View {
         Paint p=new Paint(3);
         RaceControls(){super(MainActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
@@ -59,7 +62,7 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();
             if(renderer==null)return;
-            if(!renderer.menu&&!renderer.finished&&tts!=null&&SystemClock.uptimeMillis()>nextVocal){String[] lines={"Еехив, еехив, еехив!","Шакал, шакал, шакал!","Еехив! Шакал!"};tts.speak(lines[(int)(Math.random()*lines.length)],TextToSpeech.QUEUE_FLUSH,null,"race-vocal");nextVocal=SystemClock.uptimeMillis()+9000+(long)(Math.random()*7000);}
+            if(!renderer.menu&&!renderer.finished&&ttsReady&&tts!=null&&SystemClock.uptimeMillis()>nextVocal){String[] lines={"Еехив, еехив, еехив!","Шакал, шакал, шакал!","Еехив! Шакал!"};try{tts.speak(lines[(int)(Math.random()*lines.length)],TextToSpeech.QUEUE_FLUSH,null,"race-vocal");}catch(Exception ignored){}nextVocal=SystemClock.uptimeMillis()+12000+(long)(Math.random()*7000);}
             if(renderer.menu){
                 p.setShader(null);c.drawColor(0xff080d16);
                 p.setColor(0xff121e30);c.drawRect(0,h*.50f,w,h,p);
@@ -284,10 +287,12 @@ public class MainActivity extends Activity {
                 if(k%2==0)box(cx,-.365f,z, .20f,.025f,2.2f,0xffe8e4d7);
                 if(k%5==0)scenery(z);
             }
-            // opponent traffic with distinct original low-poly car bodies
-            for(int i=0;i<rivalCount;i++){
-                Racer r=rivals[i];float z=r.z-playerZ+playerZ;
-                carModel(curve(z)+r.lane,z,r.color);
+            // Opponents exist only after a race has been started.
+            if(!menu&&rivals!=null){
+                for(int i=0;i<rivalCount&&i<rivals.length;i++){
+                    Racer r=rivals[i];
+                    if(r!=null){float z=r.z;carModel(curve(z)+r.lane,z,r.color);}
+                }
             }
             // First-person hood, dashboard, instrument binnacle and steering wheel
             box(camX,1.02f,playerZ+1.25f,2.05f,.28f,2.25f,car==0?0xff273b50:(car==1?0xff171b24:0xff6a2925));
