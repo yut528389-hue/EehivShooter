@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
             label(c,"ТЫ  "+(int)renderer.playerHp+" HP",w*.22f,h*.045f,w*.038f);
             p.setColor(0x99000000);c.drawRoundRect(w*.06f,h*.105f,w*.94f,h*.135f,12,12,p);
             p.setColor(0xffef5555);c.drawRoundRect(w*.06f,h*.105f,w*(.06f+.88f*renderer.botHp/100f),h*.135f,12,12,p);
-            label(c,"EEHIV  "+(int)renderer.botHp+" HP",w*.5f,h*.097f,w*.038f);
+            label(c,"EEHIV  "+(int)renderer.botHp+" HP",w*.5f,h*.097f,w*.038f);\n            label(c,"Eehiv",w*.5f,h*.19f,w*.055f);
             // Joystick
             float jx=w*.19f,jy=h*.81f;
             circle(c,jx,jy,w*.105f,0x55222222);
@@ -111,16 +111,16 @@ public class MainActivity extends Activity {
         float playerX=0,playerZ=3.0f,botX=0,botZ=-3.0f,jumpY=0,jumpV=0;
         long last=0,lastShot=0,lastBotShot=0;
         Random random=new Random();
-        int program,posHandle,colorHandle,mvpHandle;
+        int program,posHandle,colorHandle,mvpHandle,tintHandle;
         FloatBuffer cube;
         float[] projection=new float[16],view=new float[16],model=new float[16],vp=new float[16],mvp=new float[16];
-        static final String VERT="uniform mat4 uMVP; attribute vec3 aPos; attribute vec4 aColor; varying vec4 vColor; void main(){gl_Position=uMVP*vec4(aPos,1.0);vColor=aColor;}";
+        static final String VERT="uniform mat4 uMVP; uniform vec4 uTint; attribute vec3 aPos; attribute vec4 aColor; varying vec4 vColor; void main(){gl_Position=uMVP*vec4(aPos,1.0);vColor=aColor*uTint;}";
         static final String FRAG="precision mediump float; varying vec4 vColor; void main(){gl_FragColor=vColor;}";
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
             GLES20.glClearColor(.48f,.72f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             int vs=shader(GLES20.GL_VERTEX_SHADER,VERT),fs=shader(GLES20.GL_FRAGMENT_SHADER,FRAG);
             program=GLES20.glCreateProgram();GLES20.glAttachShader(program,vs);GLES20.glAttachShader(program,fs);GLES20.glLinkProgram(program);
-            posHandle=GLES20.glGetAttribLocation(program,"aPos");colorHandle=GLES20.glGetAttribLocation(program,"aColor");mvpHandle=GLES20.glGetUniformLocation(program,"uMVP");
+            posHandle=GLES20.glGetAttribLocation(program,"aPos");colorHandle=GLES20.glGetAttribLocation(program,"aColor");mvpHandle=GLES20.glGetUniformLocation(program,"uMVP");tintHandle=GLES20.glGetUniformLocation(program,"uTint");
             cube=ByteBuffer.allocateDirect(36*7*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
             float[][] faces={{0.72f,.78f,.62f},{.48f,.58f,.42f},{.55f,.68f,.48f},{.38f,.48f,.35f},{.68f,.72f,.58f},{.42f,.52f,.38f}};
             float[][] v={{-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,.5f},
@@ -138,13 +138,13 @@ public class MainActivity extends Activity {
         void drawCube(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
             Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);Matrix.multiplyMM(mvp,0,vp,0,model,0);
             GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0);
-            // Tint face colors by object material.
-            FloatBuffer data=cube.duplicate();data.position(0);
-            float[] tinted=new float[36*7];for(int i=0;i<36;i++){int k=i*7;tinted[k]=cube.get(k);tinted[k+1]=cube.get(k+1);tinted[k+2]=cube.get(k+2);tinted[k+3]=r; tinted[k+4]=g;tinted[k+5]=b;tinted[k+6]=1;}
-            FloatBuffer buf=ByteBuffer.allocateDirect(tinted.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();buf.put(tinted).position(0);
+            GLES20.glUniform4f(tintHandle,r,g,b,1);
+            cube.position(0);
             GLES20.glEnableVertexAttribArray(posHandle);GLES20.glEnableVertexAttribArray(colorHandle);
-            buf.position(0);GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,28,buf);
-            buf.position(3);GLES20.glVertexAttribPointer(colorHandle,4,GLES20.GL_FLOAT,false,28,buf);
+            GLES20.glVertexAttribPointer(posHandle,3,GLES20.GL_FLOAT,false,28,cube);
+            cube.position(3);
+            GLES20.glVertexAttribPointer(colorHandle,4,GLES20.GL_FLOAT,false,28,cube);
+            cube.position(0);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
         }
         void character(float x,float z,float r,float g,float b,boolean crouch){
