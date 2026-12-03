@@ -89,7 +89,7 @@ func _refresh_touch_controls() -> void:
                 gas_pressed = true
             else:
                 brake_pressed = true
-    if steering_mode == "joystick" and not touch_points.is_empty() and absf(left_steer) < 0.001 and joystick_knob:
+    if steering_mode == "joystick" and absf(left_steer) < 0.001 and joystick_knob:
         joystick_knob.position = Vector2(28, 28)
     steering = left_steer * steering_sensitivity
     accelerating = gas_pressed
@@ -615,6 +615,12 @@ func _build_hud() -> void:
     joystick_knob = _label("●", 44, Color(0.28, 0.86, 1.0))
     joystick_knob.position = Vector2(50, 50) - Vector2(22, 22)
     joystick_ring.add_child(joystick_knob)
+    joystick_ring.visible = steering_mode == "joystick"
+
+    var left_turn_button := _control_button(root, "◀", Vector2(30, -112), Vector2(105, 82), Callable(self, "_turn_left_down"), Callable(self, "_turn_release"))
+    left_turn_button.visible = steering_mode == "buttons"
+    var right_turn_button := _control_button(root, "▶", Vector2(320, -112), Vector2(105, 82), Callable(self, "_turn_right_down"), Callable(self, "_turn_release"))
+    right_turn_button.visible = steering_mode == "buttons"
 
     var brake_panel := Panel.new()
     brake_panel.position = Vector2(-390, -112)
@@ -671,7 +677,16 @@ func _return_to_menu() -> void:
     joystick_knob = null
     _build_menu()
 
-func _control_button(parent: Control, caption: String, offset: Vector2, dimensions: Vector2, down: Callable, up: Callable) -> void:
+func _turn_left_down() -> void:
+    steering = -1.0
+
+func _turn_right_down() -> void:
+    steering = 1.0
+
+func _turn_release() -> void:
+    steering = 0.0
+
+func _control_button(parent: Control, caption: String, offset: Vector2, dimensions: Vector2, down: Callable, up: Callable) -> Button:
     var button := _make_button(caption, int(dimensions.x), int(dimensions.y))
     button.position = offset
     button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if offset.x >= 0 else Control.PRESET_BOTTOM_RIGHT)
@@ -679,6 +694,7 @@ func _control_button(parent: Control, caption: String, offset: Vector2, dimensio
     button.button_down.connect(down)
     button.button_up.connect(up)
     parent.add_child(button)
+    return button
 
 func _make_button(caption: String, width: int, height: int) -> Button:
     var button := Button.new()
