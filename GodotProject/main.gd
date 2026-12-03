@@ -1,10 +1,10 @@
 extends Node3D
 
 # SHACAL: Open City — mobile free-roam driving prototype.
-const CITY_LIMIT := 180.0
-const ROAD_WIDTH := 18.0
-const ROAD_COORDS := [-120.0, -60.0, 0.0, 60.0, 120.0]
-const BLOCK_CENTERS := [-90.0, -30.0, 30.0, 90.0]
+const CITY_LIMIT := 270.0
+const ROAD_WIDTH := 20.0
+const ROAD_COORDS := [-240.0, -160.0, -80.0, 0.0, 80.0, 160.0, 240.0]
+const BLOCK_CENTERS := [-200.0, -120.0, -40.0, 40.0, 120.0, 200.0]
 
 var world_root: Node3D
 var player: Node3D
@@ -24,6 +24,11 @@ var speed := 0.0
 var vehicle_yaw := 0.0
 var selected_car := 0
 var traffic: Array[Dictionary] = []
+var rivals: Array[Dictionary] = []
+var touch_points: Dictionary = {}
+var steering_mode := "joystick"
+var steering_sensitivity := 1.0
+var music_volume_db := -7.0
 var material_cache: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 
@@ -37,8 +42,65 @@ var car_names := ["COBALT GT", "SCARLET RS", "VIPER SPORT", "SUNSET TURBO"]
 
 func _ready() -> void:
     rng.seed = 734219
+    _load_settings()
     _start_music()
     _build_menu()
+
+func _input(event: InputEvent) -> void:
+    if not driving:
+        return
+    if event is InputEventScreenTouch:
+        var touch := event as InputEventScreenTouch
+        if touch.pressed:
+            touch_points[touch.index] = touch.position
+        else:
+            touch_points.erase(touch.index)
+        _refresh_touch_controls()
+    elif event is InputEventScreenDrag:
+        var drag := event as InputEventScreenDrag
+        touch_points[drag.index] = drag.position
+        _refresh_touch_controls()
+
+func _refresh_touch_controls() -> void:
+    var viewport_size := get_viewport().get_visible_rect().size
+    var left_steer := 0.0
+    var gas_pressed := false
+    var brake_pressed := false
+    for point_value in touch_points.values():
+        var point: Vector2 = point_value
+        if point.y >= viewport_size.y * 0.48 and point.x <= viewport_size.x * 0.47:
+            if steering_mode == "joystick":
+                var center := Vector2(viewport_size.x * 0.18, viewport_size.y * 0.78)
+                var radius := viewport_size.x * 0.13
+                var axis := clampf((point.x - center.x) / radius, -1.0, 1.0)
+                if absf(axis) > absf(left_steer):
+                    left_steer = axis
+            elif point.x <= viewport_size.x * 0.23:
+                left_steer = minf(left_steer, -1.0)
+            elif point.x <= viewport_size.x * 0.47:
+                left_steer = maxf(left_steer, 1.0)
+        elif point.y >= viewport_size.y * 0.52 and point.x > viewport_size.x * 0.53:
+            if point.x >= viewport_size.x * 0.76:
+                gas_pressed = true
+            else:
+                brake_pressed = true
+    steering = left_steer * steering_sensitivity
+    accelerating = gas_pressed
+    braking = brake_pressed
+
+func _load_settings() -> void:
+    var config := ConfigFile.new()
+    if config.load("user://driving_settings.cfg") == OK:
+        steering_mode = str(config.get_value("controls", "mode", "joystick"))
+        steering_sensitivity = float(config.get_value("controls", "sensitivity", 1.0))
+        music_volume_db = float(config.get_value("audio", "volume_db", -7.0))
+
+func _save_settings() -> void:
+    var config := ConfigFile.new()
+    config.set_value("controls", "mode", steering_mode)
+    config.set_value("controls", "sensitivity", steering_sensitivity)
+    config.set_value("audio", "volume_db", music_volume_db)
+    config.save("user://driving_settings.cfg")
 
 func _process(delta: float) -> void:
     if not driving or player == null:
@@ -64,7 +126,7 @@ func _start_music() -> void:
     music_player = AudioStreamPlayer.new()
     music_player.name = "LoopingSoundtrack"
     music_player.stream = stream
-    music_player.volume_db = -7.0
+    music_player.volume_db = music_volume_db
     add_child(music_player)
     music_player.play()
 
@@ -86,8 +148,8 @@ func _build_menu() -> void:
 
     var content := VBoxContainer.new()
     content.set_anchors_preset(Control.PRESET_CENTER)
-    content.position = Vector2(-310, -280)
-    content.size = Vector2(620, 560)
+    content.position = Vector2(-310, -310)
+    content.size = Vector2(620, 620)
     content.add_theme_constant_override("separation", 12)
     backdrop.add_child(content)
 
@@ -134,13 +196,70 @@ func _build_menu() -> void:
     start.pressed.connect(_start_free_drive)
     content.add_child(start)
 
-    var hint := _label("ГАЗ — справа  •  РУЛЬ — слева  •  CAM — смена камеры", 14, Color(0.43, 0.57, 0.66))
+    var controls_button := _make_button(_controls_caption(), 0, 48)
+    controls_button.name = "ControlsSettingsButton"
+    controls_button.pressed.connect(_toggle_control_mode)
+    content.add_child(controls_button)
+
+    var sensitivity_button := _make_button(_sensitivity_caption(), 0, 44)
+    sensitivity_button.name = "SensitivitySettingsButton"
+    sensitivity_button.pressed.connect(_cycle_sensitivity)
+    content.add_child(sensitivity_button)
+
+    var volume_button := _make_button(_volume_caption(), 0, 44)
+    volume_button.name = "MusicSettingsButton"
+    volume_button.pressed.connect(_cycle_music_volume)
+    content.add_child(volume_button)
+
+    var hint := _label("РУЛЬ — слева  •  ГАЗ/ТОРМОЗ — справа  •  CAM — камера", 14, Color(0.43, 0.57, 0.66))
     hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     content.add_child(hint)
 
     var footer := _label("LANDSCAPE MODE  /  MOBILE BUILD", 12, Color(0.28, 0.42, 0.51))
     footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     content.add_child(footer)
+
+func _controls_caption() -> String:
+    return "УПРАВЛЕНИЕ: " + ("ДЖОЙСТИК" if steering_mode == "joystick" else "КНОПКИ")
+
+func _sensitivity_caption() -> String:
+    return "ЧУВСТВИТЕЛЬНОСТЬ РУЛЯ: %.2f" % steering_sensitivity
+
+func _volume_caption() -> String:
+    return "ГРОМКОСТЬ МУЗЫКИ: %d%%" % int(round((music_volume_db + 24.0) / 24.0 * 100.0))
+
+func _toggle_control_mode() -> void:
+    steering_mode = "buttons" if steering_mode == "joystick" else "joystick"
+    _save_settings()
+    var button := menu_layer.find_child("ControlsSettingsButton", true, false) as Button
+    if button:
+        button.text = _controls_caption()
+
+func _cycle_sensitivity() -> void:
+    if is_equal_approx(steering_sensitivity, 0.75):
+        steering_sensitivity = 1.0
+    elif is_equal_approx(steering_sensitivity, 1.0):
+        steering_sensitivity = 1.25
+    else:
+        steering_sensitivity = 0.75
+    _save_settings()
+    var button := menu_layer.find_child("SensitivitySettingsButton", true, false) as Button
+    if button:
+        button.text = _sensitivity_caption()
+
+func _cycle_music_volume() -> void:
+    if music_volume_db <= -20.0:
+        music_volume_db = -12.0
+    elif music_volume_db <= -10.0:
+        music_volume_db = 0.0
+    else:
+        music_volume_db = -24.0
+    if music_player:
+        music_player.volume_db = music_volume_db
+    _save_settings()
+    var button := menu_layer.find_child("MusicSettingsButton", true, false) as Button
+    if button:
+        button.text = _volume_caption()
 
 func _change_car(step: int) -> void:
     selected_car = posmod(selected_car + step, car_colors.size())
@@ -189,26 +308,27 @@ func _build_environment() -> void:
     sun.directional_shadow_max_distance = 115.0
     world_root.add_child(sun)
 
-    _box("CityGround", Vector3(0, -0.55, 0), Vector3(390, 0.7, 390), Color(0.12, 0.22, 0.15), world_root)
+    _box("CityGround", Vector3(0, -0.55, 0), Vector3(570, 0.7, 570), Color(0.12, 0.22, 0.15), world_root)
 
 func _build_city() -> void:
     for road_x in ROAD_COORDS:
         _box("NorthSouthRoad", Vector3(road_x, -0.12, 0), Vector3(ROAD_WIDTH, 0.28, 370), Color(0.055, 0.063, 0.073), world_root)
         _box("WestSidewalk", Vector3(road_x - 10.1, -0.02, 0), Vector3(2.2, 0.35, 370), Color(0.34, 0.36, 0.36), world_root)
         _box("EastSidewalk", Vector3(road_x + 10.1, -0.02, 0), Vector3(2.2, 0.35, 370), Color(0.34, 0.36, 0.36), world_root)
-        for z in range(-175, 176, 12):
+        for z in range(-255, 256, 12):
             _box("RoadDash", Vector3(road_x, 0.035, float(z)), Vector3(0.16, 0.035, 5.2), Color(0.9, 0.83, 0.61), world_root)
 
     for road_z in ROAD_COORDS:
         _box("EastWestRoad", Vector3(0, -0.12, road_z), Vector3(370, 0.28, ROAD_WIDTH), Color(0.055, 0.063, 0.073), world_root)
         _box("NorthSidewalk", Vector3(0, -0.02, road_z - 10.1), Vector3(370, 0.35, 2.2), Color(0.34, 0.36, 0.36), world_root)
         _box("SouthSidewalk", Vector3(0, -0.02, road_z + 10.1), Vector3(370, 0.35, 2.2), Color(0.34, 0.36, 0.36), world_root)
-        for x in range(-175, 176, 12):
+        for x in range(-255, 256, 12):
             _box("RoadDash", Vector3(float(x), 0.035, road_z), Vector3(5.2, 0.035, 0.16), Color(0.9, 0.83, 0.61), world_root)
 
     _build_blocks()
     _build_street_props()
     _build_traffic()
+    _build_rivals()
 
 func _build_blocks() -> void:
     var palettes := [
@@ -280,7 +400,7 @@ func _build_park(center: Vector3) -> void:
 
 func _build_street_props() -> void:
     for road in ROAD_COORDS:
-        for offset in range(-150, 151, 30):
+        for offset in range(-230, 231, 30):
             _street_light(Vector3(road - 11.8, 0, float(offset)))
             _street_light(Vector3(road + 11.8, 0, float(offset)))
             if offset % 60 == 0:
@@ -317,7 +437,7 @@ func _build_traffic() -> void:
     for i in range(10):
         var road_index := i % ROAD_COORDS.size()
         var lane_x: float = ROAD_COORDS[road_index] + (3.0 if i % 2 == 0 else -3.0)
-        var car := _make_car("Traffic_%02d" % i, colors[i % colors.size()], Vector3(lane_x, 0.15, -145.0 + float(i) * 29.0), world_root, 0.78)
+        var car := _make_car("Traffic_%02d" % i, colors[i % colors.size()], Vector3(lane_x, 0.15, -220.0 + float(i) * 44.0), world_root, 0.78)
         var direction := 1.0 if i % 2 == 0 else -1.0
         if direction < 0:
             car.rotation.y = PI
@@ -328,10 +448,27 @@ func _update_traffic(delta: float) -> void:
         var car: Node3D = entry["node"]
         var direction: float = entry["direction"]
         car.position.z += direction * float(entry["speed"]) * delta
-        if car.position.z > 175.0:
-            car.position.z = -175.0
-        elif car.position.z < -175.0:
-            car.position.z = 175.0
+        if car.position.z > 255.0:
+            car.position.z = -255.0
+        elif car.position.z < -255.0:
+            car.position.z = 255.0
+
+func _build_rivals() -> void:
+    rivals.clear()
+    var names := ["EEHIV", "NUMPADOV", "RIGHTCODE"]
+    var colors := [Color(0.04, 0.62, 1.0), Color(0.72, 0.12, 0.9), Color(1.0, 0.32, 0.045)]
+    var lanes := [-163.0, 83.0, 243.0]
+    for i in range(names.size()):
+        var rival_car := _make_car("Rival_" + names[i], colors[i], Vector3(lanes[i], 0.15, -180.0 + float(i) * 110.0), world_root, 0.9)
+        var name_tag := Label3D.new()
+        name_tag.text = names[i]
+        name_tag.position = Vector3(0, 3.2, 0)
+        name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        name_tag.font_size = 48
+        name_tag.outline_size = 8
+        name_tag.modulate = colors[i].lightened(0.35)
+        rival_car.add_child(name_tag)
+        rivals.append({"node": rival_car, "direction": 1.0 if i != 1 else -1.0, "speed": 13.0 + float(i) * 2.0})
 
 func _make_car(car_name: String, paint_color: Color, at: Vector3, parent: Node3D, scale_factor: float = 1.0) -> Node3D:
     var car := Node3D.new()
@@ -389,6 +526,13 @@ func _make_car(car_name: String, paint_color: Color, at: Vector3, parent: Node3D
     return car
 
 func _update_car(delta: float) -> void:
+    for entry in rivals:
+        var rival_car: Node3D = entry["node"]
+        rival_car.position.z += float(entry["direction"]) * float(entry["speed"]) * delta
+        if rival_car.position.z > 255.0:
+            rival_car.position.z = -255.0
+        elif rival_car.position.z < -255.0:
+            rival_car.position.z = 255.0
     var target_speed := 0.0
     if accelerating:
         target_speed = 48.0
@@ -440,10 +584,14 @@ func _build_hud() -> void:
     location_label.position = Vector2(31, 62)
     root.add_child(location_label)
 
-    _control_button(root, "◀", Vector2(28, -112), Vector2(88, 82), func(): steering = -1.0, func(): steering = 0.0)
-    _control_button(root, "▶", Vector2(126, -112), Vector2(88, 82), func(): steering = 1.0, func(): steering = 0.0)
-    _control_button(root, "GAS", Vector2(-220, -112), Vector2(102, 86), func(): accelerating = true, func(): accelerating = false)
-    _control_button(root, "BRAKE", Vector2(-110, -112), Vector2(96, 86), func(): braking = true, func(): braking = false)
+    var steering_hint := _label("◉  РУЛЬ", 18, Color(0.78, 0.9, 1.0))
+    steering_hint.position = Vector2(28, -88)
+    steering_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    root.add_child(steering_hint)
+    var pedal_hint := _label("ТОРМОЗ     ГАЗ", 18, Color(0.78, 0.9, 1.0))
+    pedal_hint.position = Vector2(-260, -88)
+    pedal_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    root.add_child(pedal_hint)
 
     var cam := _make_button("CAM", 78, 46)
     cam.position = Vector2(-96, 18)
@@ -470,6 +618,8 @@ func _return_to_menu() -> void:
     player = null
     camera = null
     traffic.clear()
+    rivals.clear()
+    touch_points.clear()
     _build_menu()
 
 func _control_button(parent: Control, caption: String, offset: Vector2, dimensions: Vector2, down: Callable, up: Callable) -> void:
