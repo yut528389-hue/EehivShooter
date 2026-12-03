@@ -203,18 +203,28 @@ public class MainActivity extends Activity {
             String fs="precision mediump float;uniform vec4 uTint;void main(){gl_FragColor=uTint;}";
             int v=shader(35633,vs),f=shader(35632,fs);program=GLES20.glCreateProgram();GLES20.glAttachShader(program,v);GLES20.glAttachShader(program,f);GLES20.glLinkProgram(program);
             pos=GLES20.glGetAttribLocation(program,"aPos");mvpLoc=GLES20.glGetUniformLocation(program,"uMVP");tint=GLES20.glGetUniformLocation(program,"uTint");
-            float[] q={-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,.5f,
-            -.5f,-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,.5f,.5f,-.5f,.5f,
-            -.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,.5f,
-            -.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,-.5f,.5f};
+            float[] q=cubeData();
             cube=ByteBuffer.allocateDirect(q.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();cube.put(q).position(0);
+        }
+        float[] cubeData(){
+            float[][] faces={
+                {-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,-.5f,.5f,.5f},
+                {.5f,-.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f},
+                {-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,.5f,-.5f},
+                {.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f},
+                {-.5f,.5f,.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f},
+                {-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f}
+            };
+            float[] out=new float[108];int at=0;int[] order={0,1,2,0,2,3};
+            for(float[] face:faces)for(int index:order){out[at++]=face[index*3];out[at++]=face[index*3+1];out[at++]=face[index*3+2];}
+            return out;
         }
         int shader(int type,String src){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,src);GLES20.glCompileShader(s);return s;}
         @Override public void onSurfaceChanged(GL10 gl,int w,int h){GLES20.glViewport(0,0,w,h);Matrix.perspectiveM(projection,0,66,(float)w/h,.1f,400);}
         void box(float x,float y,float z,float sx,float sy,float sz,int rgb){
             Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);Matrix.multiplyMM(mvp,0,vp,0,model,0);
             GLES20.glUniformMatrix4fv(mvpLoc,1,false,mvp,0);GLES20.glUniform4f(tint,((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,1);
-            cube.position(0);GLES20.glEnableVertexAttribArray(pos);GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,12,cube);for(int face=0;face<6;face++)GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN,face*4,4);
+            cube.position(0);GLES20.glEnableVertexAttribArray(pos);GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,12,cube);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
         }
         float curve(float z){if(track==0)return (float)Math.sin(z*.010f)*10+(float)Math.sin(z*.025f)*2.5f;if(track==1)return (float)Math.sin(z*.006f)*16+(float)Math.sin(z*.018f)*4;return (float)Math.sin(z*.008f)*12+(float)Math.sin(z*.031f)*2;}
         int asphalt(){return track==0?0xff252a35:(track==1?0xff343b40:0xff494039);}
