@@ -1,7 +1,7 @@
 extends Node3D
 
 const ROAD_LENGTH := 720.0
-const BUILDING_COUNT := 55
+const BUILDING_COUNT := 36
 
 var player: Node3D
 var rivals: Array[Node3D] = []
@@ -62,14 +62,26 @@ func _process(delta: float) -> void:
         speed_label.text = "%03d KM/H" % int(abs(speed) * 3.6)
 
 func _start_menu_music_if_available() -> void:
-    var music_path := "res://audio/menu_theme.ogg"
-    if ResourceLoader.exists(music_path):
-        menu_music = AudioStreamPlayer.new()
-        menu_music.stream = load(music_path)
-        menu_music.volume_db = -8.0
-        menu_music.autoplay = true
-        add_child(menu_music)
-        menu_music.play()
+    # The supplied soundtrack is stored at GodotProject/audio/menu_theme.mp3.
+    # It stays active after leaving the menu and loops for the whole session.
+    var music_path := "res://audio/menu_theme.mp3"
+    if not ResourceLoader.exists(music_path):
+        push_warning("SHACAL soundtrack is missing: " + music_path)
+        return
+
+    var music_stream := load(music_path) as AudioStreamMP3
+    if music_stream == null:
+        push_warning("SHACAL soundtrack could not be loaded as MP3.")
+        return
+
+    music_stream.loop = true
+    menu_music = AudioStreamPlayer.new()
+    menu_music.name = "BackgroundMusic"
+    menu_music.stream = music_stream
+    menu_music.volume_db = -7.0
+    menu_music.autoplay = false
+    add_child(menu_music)
+    menu_music.play()
 
 func _build_menu() -> void:
     menu_layer = CanvasLayer.new()
@@ -238,8 +250,8 @@ func _build_city_scenery() -> void:
             _box("Building", Vector3(x, height * 0.5, z), Vector3(width, height, depth), building_color)
             _box("Roof trim", Vector3(x, height + 0.12, z), Vector3(width + 0.25, 0.24, depth + 0.25), building_color.darkened(0.45))
 
-            var columns := 3
-            var floors := int(height / 2.4)
+            var columns := 2
+            var floors := int(height / 3.2)
             for floor in floors:
                 for col in columns:
                     var wx := x + (float(col) - 1.0) * (width * 0.27)
